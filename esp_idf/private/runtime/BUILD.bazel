@@ -1,0 +1,89 @@
+"""esp_idf/private/runtime package."""
+
+load("@rules_python//python:defs.bzl", "py_library")
+
+package(default_visibility = ["//visibility:private"])
+
+py_library(
+    name = "tools_sources",
+    srcs = [
+        "build.py",
+        "compilation.py",
+        "entry.py",
+        "kconfig_conditions.py",
+        "launch.py",
+        "producers.py",
+        "publication.py",
+        "tools.py",
+    ],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":runtime_sources",
+        "//esp_idf/private/common:esp_idf_common",
+        "//esp_idf/private/importer:esp_idf_importer",
+    ],
+)
+
+py_library(
+    name = "runtime_sources",
+    srcs = [
+        "checked_entry.py",
+        "runtime.py",
+    ],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+py_library(
+    name = "flash_command_sources",
+    srcs = ["flash_command.py"],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":runtime_sources",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+exports_files(
+    [
+        "__init__.py",
+        "checked_entry.py",
+        "flash_command.py",
+        "flash_command_entry.py",
+        "runtime.py",
+        "tools.py",
+        "build.py",
+        "kconfig_conditions.py",
+        "publication.py",
+        "producers.py",
+        "compilation.py",
+        "entry.py",
+        "launch.py",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "build.py",
+        "checked_entry.py",
+        "compilation.py",
+        "entry.py",
+        "flash_command.py",
+        "flash_command_entry.py",
+        "kconfig_conditions.py",
+        "launch.py",
+        "producers.py",
+        "publication.py",
+        "runtime.py",
+        "tools.py",
+    ],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,201 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("@stardoc//stardoc:stardoc.bzl", "stardoc")
+
+package(default_visibility = ["//visibility:public"])
+
+bzl_library(
+    name = "esp_idf_bzl",
+    srcs = [
+        "//esp_idf:component_manager.bzl",
+        "//esp_idf:defs.bzl",
+        "//esp_idf:esp_idf_component.bzl",
+        "//esp_idf:esp_idf_config.bzl",
+        "//esp_idf:esp_idf_dependency_group.bzl",
+        "//esp_idf:esp_idf_embed.bzl",
+        "//esp_idf:esp_idf_image.bzl",
+        "//esp_idf:esp_idf_import_component.bzl",
+        "//esp_idf:esp_idf_import_project.bzl",
+        "//esp_idf:esp_idf_package.bzl",
+        "//esp_idf:esp_idf_partition.bzl",
+        "//esp_idf:esp_idf_project.bzl",
+        "//esp_idf:extensions.bzl",
+        "//esp_idf:kconfig.bzl",
+        "//esp_idf:providers.bzl",
+        "//esp_idf:python_tools.bzl",
+        "//esp_idf:repositories.bzl",
+        "//esp_idf:tools.bzl",
+        "//esp_idf/private/commands:common.bzl",
+        "//esp_idf/private/commands:flash.bzl",
+        "//esp_idf/private/commands:settings.bzl",
+        "//esp_idf/private/repositories:compatibility_repositories.bzl",
+        "//esp_idf/private/repositories:compiler_compatibility.bzl",
+        "//esp_idf/private/repositories:compiler_payload.bzl",
+        "//esp_idf/private/repositories:component_catalog.bzl",
+        "//esp_idf/private/repositories:component_sources.bzl",
+        "//esp_idf/private/repositories:constraints.bzl",
+        "//esp_idf/private/repositories:execution_extension.bzl",
+        "//esp_idf/private/repositories:execution_repositories.bzl",
+        "//esp_idf/private/repositories:extension_metadata.bzl",
+        "//esp_idf/private/repositories:extension_schemas.bzl",
+        "//esp_idf/private/repositories:host_platforms.bzl",
+        "//esp_idf/private/repositories:managed_inputs.bzl",
+        "//esp_idf/private/repositories:python_binding.bzl",
+        "//esp_idf/private/repositories:python_bindings.bzl",
+        "//esp_idf/private/repositories:python_inputs.bzl",
+        "//esp_idf/private/repositories:python_packages.bzl",
+        "//esp_idf/private/repositories:python_process.bzl",
+        "//esp_idf/private/repositories:python_requirements.bzl",
+        "//esp_idf/private/repositories:python_resolution.bzl",
+        "//esp_idf/private/repositories:python_runtime_entry.bzl",
+        "//esp_idf/private/repositories:python_runtime_impl.bzl",
+        "//esp_idf/private/repositories:python_snapshot.bzl",
+        "//esp_idf/private/repositories:python_source.bzl",
+        "//esp_idf/private/repositories:python_tools.bzl",
+        "//esp_idf/private/repositories:python_wheels.bzl",
+        "//esp_idf/private/repositories:release_catalog.bzl",
+        "//esp_idf/private/repositories:release_metadata.bzl",
+        "//esp_idf/private/repositories:release_repositories.bzl",
+        "//esp_idf/private/repositories:releases.bzl",
+        "//esp_idf/private/repositories:sdk.bzl",
+        "//esp_idf/private/repositories:sdk_declarations.bzl",
+        "//esp_idf/private/repositories:sdk_metadata.bzl",
+        "//esp_idf/private/repositories:sdk_python.bzl",
+        "//esp_idf/private/repositories:shared_tools.bzl",
+        "//esp_idf/private/repositories:source_files.bzl",
+        "//esp_idf/private/repositories:targets.bzl",
+        "//esp_idf/private/repositories:tool_repositories.bzl",
+        "//esp_idf/private/repositories:tool_selection.bzl",
+        "//esp_idf/private/repositories:tools_manifest.bzl",
+        "//esp_idf/private/rules:actions.bzl",
+        "//esp_idf/private/rules:catalogs.bzl",
+        "//esp_idf/private/rules:compilation.bzl",
+        "//esp_idf/private/rules:compilation_tools.bzl",
+        "//esp_idf/private/rules:component_inputs.bzl",
+        "//esp_idf/private/rules:components.bzl",
+        "//esp_idf/private/rules:config.bzl",
+        "//esp_idf/private/rules:context.bzl",
+        "//esp_idf/private/rules:declarations.bzl",
+        "//esp_idf/private/rules:embedded.bzl",
+        "//esp_idf/private/rules:execution_policy.bzl",
+        "//esp_idf/private/rules:flash_runtime.bzl",
+        "//esp_idf/private/rules:generators.bzl",
+        "//esp_idf/private/rules:image.bzl",
+        "//esp_idf/private/rules:imports.bzl",
+        "//esp_idf/private/rules:kconfig_conditions.bzl",
+        "//esp_idf/private/rules:partition_tables.bzl",
+        "//esp_idf/private/rules:projects.bzl",
+        "//esp_idf/private/rules:providers.bzl",
+        "//esp_idf/private/rules:publication.bzl",
+        "//esp_idf/private/rules:request.bzl",
+        "//esp_idf/private/rules:sdk_sources.bzl",
+        "//esp_idf/private/rules:toolsets.bzl",
+        "//esp_idf/toolchains:cc_toolchain.bzl",
+        "//esp_idf/toolchains:execution.bzl",
+        "//esp_idf/toolchains:operator_platforms.bzl",
+        "//esp_idf/toolchains:python_tool.bzl",
+        "//esp_idf/toolchains:settings.bzl",
+        "@bazel_tools//tools/build_defs/repo:cache.bzl",
+        "@bazel_tools//tools/build_defs/repo:git.bzl",
+        "@bazel_tools//tools/build_defs/repo:git_worker.bzl",
+        "@bazel_tools//tools/build_defs/repo:http.bzl",
+        "@bazel_tools//tools/build_defs/repo:utils.bzl",
+    ],
+    deps = [
+        "@bazel_skylib//lib:paths",
+        "@rules_cc//cc:defs_bzl",
+        "@rules_cc//cc:find_cc_toolchain_bzl",
+        "@rules_cc//cc/common",
+        "@rules_cc//cc/toolchains:toolchain_rules",
+        "@rules_python//python:defs",
+        "@rules_python//python:py_runtime_info",
+    ],
+)
+
+stardoc(
+    name = "esp_idf_rules_docs",
+    out = "rules.md",
+    input = "//esp_idf:defs.bzl",
+    stamp = 0,
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_extensions_docs",
+    out = "extensions.md",
+    input = ":extensions.bzl",
+    stamp = 0,
+    symbol_names = ["esp_idf"],
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_component_manager_docs",
+    out = "component_manager.md",
+    input = ":extensions.bzl",
+    stamp = 0,
+    symbol_names = ["esp_idf_component_manager"],
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_repositories_docs",
+    out = "repositories.md",
+    input = "//esp_idf:repositories.bzl",
+    stamp = 0,
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_python_tools_docs",
+    out = "python_tools.md",
+    input = ":extensions.bzl",
+    stamp = 0,
+    symbol_names = ["esp_idf_python_tools"],
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_tools_docs",
+    out = "tools.md",
+    input = "//esp_idf:tools.bzl",
+    stamp = 0,
+    deps = [":esp_idf_bzl"],
+)
+
+stardoc(
+    name = "esp_idf_providers_docs",
+    out = "providers.md",
+    input = "//esp_idf:providers.bzl",
+    stamp = 0,
+    deps = [":esp_idf_bzl"],
+)
+
+filegroup(
+    name = "esp_idf_api",
+    srcs = [
+        ":esp_idf_component_manager_docs",
+        ":esp_idf_extensions_docs",
+        ":esp_idf_providers_docs",
+        ":esp_idf_python_tools_docs",
+        ":esp_idf_repositories_docs",
+        ":esp_idf_rules_docs",
+        ":esp_idf_tools_docs",
+    ],
+)
+
+exports_files(
+    glob(["**/*.md"]) + [
+        "BUILD.bazel",
+        "extensions.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = glob(["**/*.md"]) + [
+        "BUILD.bazel",
+        "extensions.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)

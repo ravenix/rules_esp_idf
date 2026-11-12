@@ -1,0 +1,11 @@
+
+function(esp_idf_record_strong_links target)
+  set_property(GLOBAL APPEND PROPERTY "ESP_IDF_STRONG_LINKS_${target}" ${ARGN})
+endfunction()
+macro(target_link_libraries)
+  _target_link_libraries(${ARGV})
+  if(NOT "${CMAKE_CURRENT_FUNCTION}" STREQUAL "idf_component_optional_requires"
+      AND NOT "${CMAKE_CURRENT_FUNCTION}" STREQUAL "__idf_component_process_optional_requires")
+    esp_idf_record_strong_links(${ARGV})
+  endif()
+endmacro()

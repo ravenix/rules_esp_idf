@@ -1,0 +1,115 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+package(default_visibility = ["//visibility:private"])
+
+py_library(
+    name = "esp_idf_support",
+    srcs = [
+        "__init__.py",
+        "cache_check.py",
+        "cache_graph.py",
+        "execution_cache.py",
+        "execution_check.py",
+        "graph_comparison.py",
+        "image_cache.py",
+        "image_fixture.py",
+        "multi_chip_check.py",
+        "multi_sdk_check.py",
+        "network.py",
+        "paths.py",
+        "release_check.py",
+    ],
+    data = ["//tests/fixtures:esp_idf_image_fixture"],
+    imports = ["../.."],
+    visibility = ["//tests:__subpackages__"],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+exports_files(
+    [
+        "__init__.py",
+        "cache_check.py",
+        "cache_graph.py",
+        "execution_cache.py",
+        "image_cache.py",
+        "image_fixture.py",
+        "graph_comparison.py",
+        "launch_benchmark.py",
+        "compiler_benchmark.py",
+        "execution_check.py",
+        "multi_chip_check.py",
+        "multi_sdk_check.py",
+        "paths.py",
+        "network.py",
+        "release_check.py",
+        "releases_test.bzl",
+        "test_tools.bzl",
+        "tools_manifest_test.bzl",
+        "BUILD.bazel",
+        "python_pipeline.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "cache_check.py",
+        "cache_graph.py",
+        "compiler_benchmark.py",
+        "execution_cache.py",
+        "execution_check.py",
+        "graph_comparison.py",
+        "image_cache.py",
+        "image_fixture.py",
+        "launch_benchmark.py",
+        "multi_chip_check.py",
+        "multi_sdk_check.py",
+        "network.py",
+        "paths.py",
+        "python_pipeline.bzl",
+        "release_check.py",
+        "releases_test.bzl",
+        "test_tools.bzl",
+        "tools_manifest_test.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "esp_idf_launch_benchmark",
+    srcs = ["launch_benchmark.py"],
+    data = ["//:esp_idf_sources"],
+    legacy_create_init = False,
+    main = "launch_benchmark.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":esp_idf_support",
+        "//esp_idf/private/runtime:tools_sources",
+    ],
+)
+
+py_test(
+    name = "esp_idf_compiler_benchmark",
+    timeout = "long",
+    srcs = ["compiler_benchmark.py"],
+    legacy_create_init = False,
+    main = "compiler_benchmark.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+    ],
+    visibility = ["//visibility:public"],
+    deps = ["//esp_idf/private/importer:esp_idf_compiler_inspector"],
+)

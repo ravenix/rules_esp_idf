@@ -1,0 +1,139 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_dependency_group", "esp_idf_image", "esp_idf_kconfig", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+
+esp_idf_component(
+    name = "dev_implementation",
+    srcs = [
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/func.h",
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/func_dev.c",
+    ],
+)
+
+esp_idf_dependency_group(
+    name = "dev_selected",
+    kconfig_conditions = [esp_idf_kconfig.equals("EXAMPLE_FUNC_IMPL_DEV", True)],
+    deps = [":dev_implementation"],
+)
+
+esp_idf_component(
+    name = "prod_implementation",
+    srcs = [
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/func.h",
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/func_prod.c",
+    ],
+)
+
+esp_idf_dependency_group(
+    name = "prod_selected",
+    kconfig_conditions = [esp_idf_kconfig.equals("EXAMPLE_FUNC_IMPL_PROD", True)],
+    deps = [":prod_implementation"],
+)
+
+esp_idf_component(
+    name = "application",
+    srcs = [
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/func.h",
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/multi_config_example_main.c",
+    ],
+    local_deps = [
+        ":dev_selected",
+        ":prod_selected",
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_driver_usb_serial_jtag",
+        "@example_sdk//components:log",
+        "@example_sdk//components:vfs",
+    ],
+    project_kconfigs = ["@esp_idf_example_sources//:examples/build_system/cmake/multi_config/main/Kconfig.projbuild"],
+)
+
+esp_idf_project(
+    name = "configuration_project",
+    project_name = "multi_config",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_project(
+    name = "production_configuration_project",
+    project_name = "multi_config",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v2",
+    defaults = ["@esp_idf_example_sources//:examples/build_system/cmake/multi_config/sdkconfig.defaults"],
+    project = ":configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "production_configuration",
+    build_system = "v2",
+    defaults = [
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/sdkconfig.defaults",
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/sdkconfig.defaults.prod_common",
+        "@esp_idf_example_sources//:examples/build_system/cmake/multi_config/sdkconfig.defaults.prod1",
+    ],
+    project = ":production_configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "bootloader_configuration",
+    build_system = "v2",
+    defaults = ["@esp_idf_example_sources//:examples/build_system/cmake/multi_config/sdkconfig.defaults"],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "esp32c6",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "production_image",
+    chip = "esp32c6",
+    config = ":production_configuration",
+)
+
+esp_idf_image(
+    name = "bootloader_image",
+    chip = "esp32c6",
+    config = ":bootloader_configuration",
+)
+
+esp_idf_partition(
+    name = "bootloader_partition",
+    image = ":bootloader_image",
+    layout = ":image",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "factory_partition",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":bootloader_partition",
+        ":factory_partition",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)

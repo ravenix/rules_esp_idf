@@ -1,0 +1,8 @@
+{% import "cmake/" ~ backend ~ "/backend.cmake.j2" as lifecycle with context %}
+{% if role == "probe" %}
+{{ lifecycle.probe_component() -}}
+{% elif role == "base" %}
+idf_component_register(SRCS "${CMAKE_SOURCE_DIR}/main/probe.c" "${CMAKE_SOURCE_DIR}/main/probe.cpp" "${CMAKE_SOURCE_DIR}/main/probe.S")
+{% elif role == "kconfig" %}
+idf_component_register()
+{% endif %}

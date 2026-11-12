@@ -1,0 +1,48 @@
+load("//esp_idf/toolchains:operator_platforms.bzl", "esp_idf_declare_operator_platforms")
+load("//esp_idf/toolchains:settings.bzl", "esp_idf_machine_flags", "esp_idf_machine_string")
+
+package(default_visibility = ["//visibility:public"])
+
+esp_idf_machine_flags(
+    name = "esp_idf_machine_flags",
+    build_setting_default = [],
+)
+
+esp_idf_machine_flags(
+    name = "c_flags",
+    build_setting_default = [],
+)
+
+esp_idf_machine_string(
+    name = "libc",
+    build_setting_default = "",
+)
+
+esp_idf_declare_operator_platforms()
+
+toolchain_type(name = "execution_type")
+
+exports_files(
+    [
+        "cc_toolchain.bzl",
+        "execution.bzl",
+        "operator_platforms.bzl",
+        "python_tool.bzl",
+        "settings.bzl",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "cc_toolchain.bzl",
+        "execution.bzl",
+        "operator_platforms.bzl",
+        "python_tool.bzl",
+        "settings.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)

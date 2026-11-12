@@ -1,0 +1,118 @@
+{% macro preamble(imported=false) %}
+{{ "\n" -}}
+function(bazel_manifest_dependencies component)
+{% if adapted %}
+  idf_build_get_property(protocol IDF_COMPONENT_MANAGER_INTERFACE_VERSION)
+  if(protocol LESS 5)
+    esp_idf_legacy_manifest_dependencies()
+  else()
+    __inject_requirements_for_component_from_manager("${component}")
+  endif()
+{% else %}
+  __inject_requirements_for_component_from_manager("${component}")
+{% endif %}
+  idf_component_get_property(format "${component}" COMPONENT_FORMAT)
+  if(NOT format STREQUAL "CMAKEV1")
+    return()
+  endif()
+  idf_component_get_property(target "${component}" COMPONENT_TARGET)
+  idf_component_get_property(type "${component}" COMPONENT_TYPE)
+  foreach(scope PUBLIC PRIVATE)
+    if(scope STREQUAL "PUBLIC")
+      set(property MANAGED_REQUIRES)
+    else()
+      set(property MANAGED_PRIV_REQUIRES)
+    endif()
+    idf_component_get_property(requirements "${component}" "${property}")
+    foreach(requirement IN LISTS requirements)
+      idf_component_include("${requirement}")
+      idf_component_get_property(interface "${requirement}" COMPONENT_INTERFACE)
+      if(type STREQUAL "LIBRARY")
+        target_link_libraries("${target}" ${scope} "${interface}")
+      elseif(scope STREQUAL "PUBLIC")
+        target_link_libraries("${target}" INTERFACE "${interface}")
+      endif()
+    endforeach()
+  endforeach()
+endfunction()
+{% if not imported %}
+include("$ENV{IDF_PATH}/tools/cmakev2/idf.cmake")
+{% endif %}
+{% if adapted %}
+{{ "\n" -}}
+function(__download_component_level_managed_components)
+  cmake_parse_arguments(arg "" "RESULT" "" ${ARGN})
+  if(NOT DEFINED arg_RESULT OR arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "Unsupported component-manager download protocol")
+  endif()
+  idf_build_get_property(enabled IDF_COMPONENT_MANAGER)
+  if(enabled EQUAL 1)
+    message(FATAL_ERROR "Registry downloads are forbidden during SDK metadata import")
+  endif()
+  set(${arg_RESULT} 0 PARENT_SCOPE)
+endfunction()
+function(esp_idf_legacy_manifest_dependencies)
+  get_property(imported GLOBAL PROPERTY ESP_IDF_MANIFESTS_IMPORTED)
+  if(imported)
+    return()
+  endif()
+  idf_build_get_property(names COMPONENTS_DISCOVERED)
+  set(components "")
+  foreach(name IN LISTS names)
+    idf_component_get_property(directory "${name}" COMPONENT_DIR)
+    list(APPEND components "${name}" "${directory}")
+  endforeach()
+  idf_build_get_property(python PYTHON)
+  execute_process(COMMAND "${python}" "{{ adapter }}" --manifests-selected
+    "${CMAKE_BINARY_DIR}/bazel-manifests.cmake" "{{ components | join(';') }}" ${components}
+    RESULT_VARIABLE result)
+  if(NOT result EQUAL 0)
+    message(FATAL_ERROR "ESP-IDF declared manifest import failed")
+  endif()
+  include("${CMAKE_BINARY_DIR}/bazel-manifests.cmake")
+  set_property(GLOBAL PROPERTY ESP_IDF_MANIFESTS_IMPORTED YES)
+endfunction()
+{% endif %}
+{% endmacro %}
+{% macro initialize() %}
+set(PROJECT_VER "bazel-sdk-version")
+idf_project_init()
+idf_build_set_property(IDF_COMPONENT_OPTIONAL_REQUIRES_MODE DEFERRED)
+{% for name, version in versions %}
+idf_component_set_property({{ name | cmake_quote }} COMPONENT_VERSION {{ version | cmake_quote }})
+{% endfor %}
+idf_component_include(main)
+{% for name in manifests %}
+bazel_manifest_dependencies({{ name | cmake_quote }})
+{% endfor %}
+{% endmacro %}
+{% macro metadata() %}
+idf_build_get_property(included COMPONENTS_INCLUDED)
+file(WRITE "${CMAKE_BINARY_DIR}/sdk-deps.txt" "")
+foreach(component IN LISTS included)
+  idf_component_get_property(public "${component}" REQUIRES)
+  idf_component_get_property(private "${component}" PRIV_REQUIRES)
+  file(APPEND "${CMAKE_BINARY_DIR}/sdk-deps.txt" "${component}|${public}|${private}\n")
+endforeach()
+{% endmacro %}
+{% macro finalize() %}
+idf_project_default()
+{% endmacro %}
+{% macro manifest_include() %}
+{% if manifests %}
+macro(idf_build_executable)
+{% for name in manifests %}
+idf_component_include({{ name | cmake_quote }})
+{% endfor %}
+{% for name in manifests %}
+bazel_manifest_dependencies({{ name | cmake_quote }})
+{% endfor %}
+_idf_build_executable(${ARGV})
+endmacro()
+{% endif %}
+{% endmacro %}
+{% macro probe_component() %}
+idf_build_get_property(components COMPONENTS_DISCOVERED)
+list(REMOVE_ITEM components main)
+idf_component_register(SRCS "probe.c" "probe.cpp" "probe.S" REQUIRES ${components})
+{% endmacro %}

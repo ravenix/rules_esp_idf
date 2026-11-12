@@ -1,0 +1,96 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+package(default_visibility = ["//visibility:private"])
+
+py_library(
+    name = "esp_idf_importer",
+    srcs = [
+        "__init__.py",
+        "build_system.py",
+        "cmake.py",
+        "common.py",
+        "component_catalog.py",
+        "component_manifest.py",
+        "harness.py",
+        "host_tools.py",
+        "inputs.py",
+        "lock_import.py",
+        "managed_components.py",
+        "managed_inputs.py",
+        "model.py",
+        "ninja.py",
+        "producers.py",
+        "rendering.py",
+        "source_inputs.py",
+    ],
+    data = glob(["templates/**/*.j2"]),
+    imports = ["../../.."],
+    visibility = [
+        "//esp_idf/private/runtime:__pkg__",
+        "//tests:__subpackages__",
+    ],
+    deps = ["//esp_idf/private/common:esp_idf_common"],
+)
+
+py_library(
+    name = "esp_idf_compiler_inspector",
+    srcs = ["compiler_contract.py"],
+    imports = ["../../.."],
+    visibility = ["//tests:__subpackages__"],
+    deps = ["@esp_python_tool_pyelftools//:pkg"],
+)
+
+exports_files(
+    [
+        "component_discovery.py",
+        "component_repository.py",
+        "__init__.py",
+        "cmake.py",
+        "build_system.py",
+        "common.py",
+        "compiler_contract.py",
+        "host_tools.py",
+        "harness.py",
+        "rendering.py",
+        "inputs.py",
+        "source_inputs.py",
+        "lock_import.py",
+        "model.py",
+        "ninja.py",
+        "producers.py",
+        "managed_components.py",
+        "component_catalog.py",
+        "component_manifest.py",
+        "managed_inputs.py",
+        "BUILD.bazel",
+    ] + glob(["templates/**/*.j2"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "build_system.py",
+        "cmake.py",
+        "common.py",
+        "compiler_contract.py",
+        "component_catalog.py",
+        "component_discovery.py",
+        "component_manifest.py",
+        "component_repository.py",
+        "harness.py",
+        "host_tools.py",
+        "inputs.py",
+        "lock_import.py",
+        "managed_components.py",
+        "managed_inputs.py",
+        "model.py",
+        "ninja.py",
+        "producers.py",
+        "rendering.py",
+        "source_inputs.py",
+    ] + glob(["templates/**/*.j2"]),
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,7 @@
+{% import "cmake/" ~ backend ~ "/backend.cmake.j2" as lifecycle with context %}
+include_guard(GLOBAL)
+cmake_minimum_required(VERSION 3.22)
+include({{ capture | cmake_quote }})
+{{ lifecycle.preamble(imported=true) -}}
+{{ lifecycle.manifest_include() -}}
+cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL include {{ metadata | cmake_quote }})

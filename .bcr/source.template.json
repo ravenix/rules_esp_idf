@@ -1,0 +1,5 @@
+{
+  "integrity": "${ARCHIVE_INTEGRITY}",
+  "strip_prefix": "rules_esp_idf",
+  "url": "${RELEASE_ARCHIVE_URL}"
+}

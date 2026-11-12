@@ -1,0 +1,7 @@
+include("$ENV{IDF_PATH}/tools/cmake/toolchain-{{ chip }}.cmake")
+function(try_compile)
+  message(FATAL_ERROR "Unmodeled compiler capability probe during metadata import")
+endfunction()
+function(try_run)
+  message(FATAL_ERROR "Target execution is forbidden during metadata import")
+endfunction()

@@ -1,0 +1,125 @@
+# Bootstrap/test wiring intentionally accesses module-owned implementation.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/rules:context.bzl", "esp_idf_unconfigured_context")
+
+# Bootstrap/test wiring intentionally accesses module-owned implementation.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/rules:request.bzl", "esp_idf_request_flag")
+load("//esp_idf/toolchains:settings.bzl", "esp_idf_chip_setting")
+
+package(default_visibility = ["//visibility:public"])
+
+esp_idf_chip_setting(
+    name = "chip",
+    build_setting_default = "",
+)
+
+esp_idf_unconfigured_context(name = "_unconfigured")
+
+label_setting(
+    name = "active_context",
+    build_setting_default = ":_unconfigured",
+)
+
+config_setting(
+    name = "_context_unconfigured",
+    flag_values = {":active_context": ":_unconfigured"},
+)
+
+label_setting(
+    name = "link_dependencies",
+    build_setting_default = ":_unconfigured",
+)
+
+esp_idf_request_flag(
+    name = "image_request",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "_image_requested",
+    flag_values = {":image_request": "true"},
+)
+
+esp_idf_request_flag(
+    name = "entry_testonly",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "_testonly_requested",
+    flag_values = {":entry_testonly": "true"},
+)
+
+exports_files(
+    [
+        "MODULE.bazel",
+        "BUILD.bazel",
+        ".bazelrc",
+        ".bazelversion",
+        ".bazelignore",
+        ".gitignore",
+        ".gitattributes",
+        ".pre-commit-config.yaml",
+        "README.md",
+        "CONTRIBUTING.md",
+        "AGENTS.md",
+        ".github/workflows/ci.yaml",
+        "LICENSE",
+        ".bcr/metadata.template.json",
+        ".bcr/source.template.json",
+        ".bcr/presubmit.yml",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "//docs:esp_idf_sources",
+        "//esp_idf:esp_idf_sources",
+        "//esp_idf/constraints:esp_idf_sources",
+        "//esp_idf/private/commands:esp_idf_sources",
+        "//esp_idf/private/common:esp_idf_sources",
+        "//esp_idf/private/importer:esp_idf_sources",
+        "//esp_idf/private/repositories:esp_idf_sources",
+        "//esp_idf/private/rules:esp_idf_sources",
+        "//esp_idf/private/runtime:esp_idf_sources",
+        "//esp_idf/toolchains:esp_idf_sources",
+        "//tests:esp_idf_sources",
+        "//tests/analysis:esp_idf_sources",
+        "//tests/distribution:esp_idf_sources",
+        "//tests/fixtures:esp_idf_sources",
+        "//tests/integration:esp_idf_sources",
+        "//tests/repositories:esp_idf_sources",
+        "//tests/support:esp_idf_sources",
+        "//tests/unit:esp_idf_sources",
+        "//tools:esp_idf_sources",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_distribution_files",
+    srcs = [
+        ".bazelignore",
+        ".bazelrc",
+        ".bazelversion",
+        ".bcr/metadata.template.json",
+        ".bcr/presubmit.yml",
+        ".bcr/source.template.json",
+        ".gitattributes",
+        ".github/workflows/ci.yaml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        "AGENTS.md",
+        "BUILD.bazel",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "MODULE.bazel",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)

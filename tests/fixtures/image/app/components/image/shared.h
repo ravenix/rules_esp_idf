@@ -1,0 +1,1 @@
+#define ESP_IDF_FIXTURE_VALUE 1

@@ -1,0 +1,3 @@
+config ESP_IDF_FIXTURE_SECOND_PROJECT_KCONFIG
+    bool
+    default y

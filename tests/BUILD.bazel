@@ -1,0 +1,79 @@
+package(default_visibility = ["//visibility:public"])
+
+test_suite(
+    name = "esp_idf_unit_tests",
+    tests = [
+        "//tests/unit:esp_idf_bindings_test",
+        "//tests/unit:esp_idf_build_execution_test",
+        "//tests/unit:esp_idf_build_system_test",
+        "//tests/unit:esp_idf_cache_graph_test",
+        "//tests/unit:esp_idf_component_catalog_test",
+        "//tests/unit:esp_idf_component_inputs_test",
+        "//tests/unit:esp_idf_examples_contract_test",
+        "//tests/unit:esp_idf_execution_contract_test",
+        "//tests/unit:esp_idf_host_tools_test",
+        "//tests/unit:esp_idf_host_unit_test",
+        "//tests/unit:esp_idf_image_graph_test",
+        "//tests/unit:esp_idf_kconfig_conditions_test",
+        "//tests/unit:esp_idf_launch_test",
+        "//tests/unit:esp_idf_managed_components_test",
+        "//tests/unit:esp_idf_managed_inputs_test",
+        "//tests/unit:esp_idf_producers_test",
+        "//tests/unit:esp_idf_publication_test",
+        "//tests/unit:esp_idf_release_unit_test",
+        "//tests/unit:esp_idf_runtime_3_10_test",
+        "//tests/unit:esp_idf_runtime_test",
+        "//tests/unit:esp_idf_sdk_contract_test",
+        "//tests/unit:esp_idf_source_inputs_test",
+        "//tests/unit:esp_idf_structure_test",
+        "//tests/unit:esp_idf_tools_test",
+    ],
+)
+
+test_suite(
+    name = "esp_idf_repository_tests",
+    tests = [
+        "//tests/repositories:esp_idf_action_templates_test",
+        "//tests/repositories:esp_idf_bazel_compatibility_test",
+        "//tests/repositories:esp_idf_component_catalog_test",
+        "//tests/repositories:esp_idf_entry_analysis_test",
+        "//tests/repositories:esp_idf_example_archive_cache_test",
+        "//tests/repositories:esp_idf_execution_platforms_test",
+        "//tests/repositories:esp_idf_host_repositories_test",
+        "//tests/repositories:esp_idf_managed_inputs_test",
+        "//tests/repositories:esp_idf_managed_manifest_analysis_test",
+        "//tests/repositories:esp_idf_network_policy_test",
+        "//tests/repositories:esp_idf_python_indexes_test",
+        "//tests/repositories:esp_idf_python_repositories_test",
+        "//tests/repositories:esp_idf_releases_test",
+        "//tests/repositories:esp_idf_repository_cache_test",
+        "//tests/repositories:esp_idf_source_views_test",
+        "//tests/repositories:esp_idf_tool_repository_cache_test",
+        "//tests/repositories:esp_idf_tools_manifest_test",
+    ],
+)
+
+test_suite(
+    name = "esp_idf_sdk_tests",
+    tags = ["manual"],
+    tests = ["//tests/integration:esp_idf_sdk_tests"],
+)
+
+exports_files(
+    [
+        "__init__.py",
+        "requirements_lock.txt",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "requirements_lock.txt",
+    ],
+    visibility = ["//visibility:public"],
+)

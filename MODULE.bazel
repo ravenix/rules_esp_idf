@@ -1,0 +1,88 @@
+module(
+    name = "rules_esp_idf",
+    version = "0.0.0",
+    bazel_compatibility = [">=9.0.2"],
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.18")
+bazel_dep(name = "rules_python", version = "2.5.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+# Public wheel repositories emit package provenance metadata.
+bazel_dep(name = "package_metadata", version = "0.0.7")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+
+# Select the standalone default; dependency modules cannot set a consumer's default.
+python.toolchain(
+    is_default = True,
+    python_version = "3.12",
+)
+python.toolchain(python_version = "3.10")
+use_repo(python, "python_3_10_host", "python_3_12_host")
+
+# Every consumer contributes SDK declarations to this shared extension. The
+# internal extension reads that declaration bridge without a same-extension cycle.
+idf = use_extension("//esp_idf:extensions.bzl", "esp_idf")
+use_repo(idf, "esp_idf_sdks")
+
+sdk_tools = use_extension("//esp_idf/private/repositories:execution_extension.bzl", "esp_idf_sdk_tools")
+use_repo(sdk_tools, "esp_execution_tools", "esp_idf_toolchains")
+
+idf_tests = use_extension("//esp_idf:extensions.bzl", "esp_idf", dev_dependency = True)
+idf_tests.sdk(
+    name = "esp_idf",
+    version = "6.1",
+)
+use_repo(idf_tests, "esp_idf", "esp_idf_constraints", "esp_idf_runtime")
+
+python_tools = use_extension("//esp_idf:python_tools.bzl", "esp_idf_python_tools")
+python_tools.configure(
+    host = "local",
+    interpreter = "@python_3_12_host//:python",
+    python_version = "3.12",
+)
+use_repo(python_tools, "esp_python_tool_pyelftools", "esp_python_tools")
+
+# Path normalization uses Skylib in production.
+bazel_dep(name = "bazel_skylib", version = "1.8.2")
+
+# Test, documentation and release tooling do not leak into consumer modules.
+
+bazel_dep(name = "stardoc", version = "0.8.1", dev_dependency = True)
+bazel_dep(name = "rules_pkg", version = "1.1.0", dev_dependency = True)
+
+esp_idf_test_tools = use_extension("//tests/support:test_tools.bzl", "esp_idf_test_tools", dev_dependency = True)
+use_repo(esp_idf_test_tools, "esp_idf_test_bazel")
+
+# Fixed development dependencies share one version-aware public package hub.
+test_pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip", dev_dependency = True)
+test_pip.parse(
+    download_only = True,
+    extra_pip_args = [
+        "--only-binary=:all:",
+        "--require-hashes",
+    ],
+    hub_name = "rules_esp_idf_test_deps",
+    python_version = "3.10",
+    requirements_lock = "//tests:requirements_lock.txt",
+)
+test_pip.parse(
+    download_only = True,
+    extra_pip_args = [
+        "--only-binary=:all:",
+        "--require-hashes",
+    ],
+    hub_name = "rules_esp_idf_test_deps",
+    python_version = "3.12",
+    requirements_lock = "//tests:requirements_lock.txt",
+)
+use_repo(test_pip, "rules_esp_idf_test_deps")
+
+register_toolchains(
+    "//tests/analysis:fixture_toolchain",
+    dev_dependency = True,
+)
+
+# Root SDK-free fixture toolchains above take precedence during ruleset tests.
+register_toolchains("@esp_idf_toolchains//:all")

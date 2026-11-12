@@ -1,0 +1,3 @@
+config EXTRA_DECLARED_KCONFIG
+    bool
+    default y

@@ -1,0 +1,391 @@
+load("@rules_python//python:defs.bzl", "py_test")
+load(":starlark_test.bzl", "esp_idf_component_inputs_test", "esp_idf_host_unit_test", "esp_idf_kconfig_fixture", "esp_idf_release_unit_test")
+
+package(default_visibility = ["//visibility:public"])
+
+esp_idf_kconfig_fixture(name = "kconfig_programs")
+
+py_test(
+    name = "esp_idf_kconfig_conditions_test",
+    srcs = ["kconfig_conditions_test.py"],
+    args = ["$(location :kconfig_programs)"],
+    data = [":kconfig_programs"],
+    legacy_create_init = False,
+    main = "kconfig_conditions_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_build_system_test",
+    srcs = ["build_system_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "build_system_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//jinja2",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_bindings_test",
+    srcs = ["bindings_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "bindings_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_cache_graph_test",
+    srcs = ["cache_graph_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "cache_graph_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_execution_contract_test",
+    srcs = ["execution_contract_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "execution_contract_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_compiler_inspector",
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_host_tools_test",
+    srcs = ["host_tools_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "host_tools_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_runtime_test",
+    srcs = ["runtime_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "runtime_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_structure_test",
+    srcs = ["structure_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "structure_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_tools_test",
+    srcs = ["tools_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "tools_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//jinja2",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_image_graph_test",
+    srcs = ["image_graph_test.py"],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "image_graph_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+filegroup(
+    name = "component_input_files",
+    srcs = [
+        "bindings_test.py",
+        "examples_contract_test.py",
+    ],
+)
+
+esp_idf_component_inputs_test(name = "esp_idf_component_inputs_test")
+
+esp_idf_release_unit_test(name = "esp_idf_release_unit_test")
+
+esp_idf_host_unit_test(name = "esp_idf_host_unit_test")
+
+exports_files(
+    [
+        "__init__.py",
+        "bindings_test.py",
+        "examples_contract_test.py",
+        "managed_components_test.py",
+        "component_catalog_test.py",
+        "managed_inputs_test.py",
+        "build_system_test.py",
+        "build_execution_test.py",
+        "publication_test.py",
+        "producers_test.py",
+        "launch_test.py",
+        "kconfig_conditions_test.py",
+        "image_graph_test.py",
+        "cache_graph_test.py",
+        "execution_contract_test.py",
+        "host_tools_test.py",
+        "runtime_test.py",
+        "starlark_test.bzl",
+        "sdk_contract_test.py",
+        "structure_test.py",
+        "source_inputs_test.py",
+        "tools_test.py",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "bindings_test.py",
+        "build_execution_test.py",
+        "build_system_test.py",
+        "cache_graph_test.py",
+        "component_catalog_test.py",
+        "examples_contract_test.py",
+        "execution_contract_test.py",
+        "host_tools_test.py",
+        "image_graph_test.py",
+        "kconfig_conditions_test.py",
+        "launch_test.py",
+        "managed_components_test.py",
+        "managed_inputs_test.py",
+        "producers_test.py",
+        "publication_test.py",
+        "runtime_test.py",
+        "sdk_contract_test.py",
+        "source_inputs_test.py",
+        "starlark_test.bzl",
+        "structure_test.py",
+        "tools_test.py",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "esp_idf_managed_components_test",
+    srcs = ["managed_components_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "managed_components_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_managed_inputs_test",
+    srcs = ["managed_inputs_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "managed_inputs_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/importer:esp_idf_importer"],
+)
+
+py_test(
+    name = "esp_idf_build_execution_test",
+    srcs = ["build_execution_test.py"],
+    legacy_create_init = False,
+    main = "build_execution_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_source_inputs_test",
+    srcs = ["source_inputs_test.py"],
+    legacy_create_init = False,
+    main = "source_inputs_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_launch_test",
+    srcs = ["launch_test.py"],
+    legacy_create_init = False,
+    main = "launch_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_runtime_3_10_test",
+    srcs = ["runtime_test.py"],
+    legacy_create_init = False,
+    main = "runtime_test.py",
+    python_version = "3.10",
+    deps = [
+        "//esp_idf/private/runtime:runtime_sources",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_component_catalog_test",
+    srcs = [
+        "component_catalog_test.py",
+        "//esp_idf/private/importer:component_discovery.py",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "component_catalog_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_publication_test",
+    srcs = ["publication_test.py"],
+    legacy_create_init = False,
+    main = "publication_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_examples_contract_test",
+    srcs = ["examples_contract_test.py"],
+    data = [
+        "//:MODULE.bazel",
+        "//examples/esp-idf/build_system/cmake/multi_config:esp_idf_sources",
+        "//examples/esp-idf/build_system/cmake/plugins:esp_idf_sources",
+        "//examples/esp-idf/build_system/cmakev2/features/conditional_component:esp_idf_sources",
+        "//examples/esp-idf/cxx/exceptions:esp_idf_sources",
+        "//examples/esp-idf/get-started/hello_world:esp_idf_sources",
+        "//examples/esp-idf/protocols/http_server/file_serving:esp_idf_sources",
+        "//examples/esp-idf/storage/nvs/nvs_rw_value:esp_idf_sources",
+        "//examples/esp-idf/system/ota/native_ota_example:esp_idf_sources",
+        "//examples/esp-idf/wifi/getting_started/station:esp_idf_sources",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "examples_contract_test.py",
+    python_version = "3.12",
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_producers_test",
+    srcs = ["producers_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "producers_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/runtime:tools_sources"],
+)
+
+py_test(
+    name = "esp_idf_sdk_contract_test",
+    srcs = [
+        "bindings_test.py",
+        "sdk_contract_test.py",
+    ],
+    data = ["//:esp_idf_sources"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "sdk_contract_test.py",
+    python_version = "3.12",
+    deps = [
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)

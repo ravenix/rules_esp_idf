@@ -1,0 +1,8 @@
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)

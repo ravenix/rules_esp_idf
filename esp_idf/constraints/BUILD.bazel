@@ -1,0 +1,63 @@
+"""ESP-IDF chip, compiler and executable-host ABI constraints."""
+
+package(default_visibility = ["//visibility:public"])
+
+constraint_setting(name = "esp_chip")
+
+constraint_setting(name = "esp_toolset")
+
+# ARM32 CPU constraints alone do not identify the executable floating-point ABI.
+constraint_setting(name = "host_arm_abi")
+
+constraint_value(
+    name = "linux-armel",
+    constraint_setting = ":host_arm_abi",
+)
+
+constraint_value(
+    name = "linux-armhf",
+    constraint_setting = ":host_arm_abi",
+)
+
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = ["BUILD.bazel"],
+    visibility = ["//visibility:public"],
+)
+
+# Defaults express the supported execution contract, not host detection. A
+# musl/older-macOS worker must declare its value and cannot match these toolchains.
+constraint_setting(
+    name = "host_libc",
+    default_constraint_value = ":glibc_2_28",
+)
+
+constraint_value(
+    name = "glibc_2_28",
+    constraint_setting = ":host_libc",
+)
+
+constraint_value(
+    name = "musl",
+    constraint_setting = ":host_libc",
+)
+
+constraint_setting(
+    name = "macos_runtime",
+    default_constraint_value = ":macos_11",
+)
+
+constraint_value(
+    name = "macos_11",
+    constraint_setting = ":macos_runtime",
+)
+
+constraint_value(
+    name = "macos_older",
+    constraint_setting = ":macos_runtime",
+)

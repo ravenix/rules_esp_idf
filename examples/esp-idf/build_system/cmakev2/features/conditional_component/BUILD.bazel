@@ -1,0 +1,132 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_dependency_group", "esp_idf_image", "esp_idf_kconfig", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+
+esp_idf_component(
+    name = "logging_implementation",
+    srcs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/components/logging_util/logging_util.c"],
+    hdrs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/components/logging_util/include/logging_util.h"],
+    includes = ["include"],
+    local_deps = ["@example_sdk//components:log"],
+)
+
+esp_idf_dependency_group(
+    name = "logging_selected",
+    kconfig_conditions = [esp_idf_kconfig.equals("EXAMPLE_ENABLE_LOGGING", True)],
+    deps = [":logging_implementation"],
+)
+
+esp_idf_component(
+    name = "math_implementation",
+    srcs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/components/math_util/math_util.c"],
+    hdrs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/components/math_util/include/math_util.h"],
+    includes = ["include"],
+)
+
+esp_idf_dependency_group(
+    name = "math_selected",
+    kconfig_conditions = [esp_idf_kconfig.equals("EXAMPLE_ENABLE_MATH", True)],
+    deps = [":math_implementation"],
+)
+
+esp_idf_component(
+    name = "application",
+    srcs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/main/main.c"],
+    local_deps = [
+        ":logging_selected",
+        ":math_selected",
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_driver_usb_serial_jtag",
+        "@example_sdk//components:log",
+        "@example_sdk//components:vfs",
+    ],
+    project_kconfigs = ["@esp_idf_example_sources//:examples/build_system/cmakev2/features/conditional_component/main/Kconfig.projbuild"],
+)
+
+esp_idf_project(
+    name = "configuration_project",
+    project_name = "conditional_component",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_project(
+    name = "disabled_configuration_project",
+    project_name = "conditional_component",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v2",
+    defaults = [],
+    project = ":configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "disabled_configuration",
+    build_system = "v2",
+    defaults = ["sdkconfig.disabled"],
+    project = ":disabled_configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "bootloader_configuration",
+    build_system = "v2",
+    defaults = [],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "esp32c6",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "disabled_image",
+    chip = "esp32c6",
+    config = ":disabled_configuration",
+)
+
+esp_idf_image(
+    name = "bootloader_image",
+    chip = "esp32c6",
+    config = ":bootloader_configuration",
+)
+
+esp_idf_partition(
+    name = "bootloader_partition",
+    image = ":bootloader_image",
+    layout = ":image",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "factory_partition",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":bootloader_partition",
+        ":factory_partition",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+        "sdkconfig.disabled",
+    ],
+    visibility = ["//visibility:public"],
+)

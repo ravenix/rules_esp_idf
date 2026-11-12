@@ -1,0 +1,57 @@
+"""esp_idf package."""
+
+package(default_visibility = ["//visibility:private"])
+
+exports_files(
+    [
+        "__init__.py",
+        "esp_idf_project.bzl",
+        "defs.bzl",
+        "esp_idf_partition.bzl",
+        "esp_idf_package.bzl",
+        "repositories.bzl",
+        "esp_idf_image.bzl",
+        "esp_idf_component.bzl",
+        "esp_idf_dependency_group.bzl",
+        "kconfig.bzl",
+        "esp_idf_config.bzl",
+        "esp_idf_import_component.bzl",
+        "esp_idf_import_project.bzl",
+        "component_manager.bzl",
+        "extensions.bzl",
+        "providers.bzl",
+        "python_tools.bzl",
+        "tools.bzl",
+        "esp_idf_embed.bzl",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "component_manager.bzl",
+        "defs.bzl",
+        "esp_idf_component.bzl",
+        "esp_idf_config.bzl",
+        "esp_idf_dependency_group.bzl",
+        "esp_idf_embed.bzl",
+        "esp_idf_image.bzl",
+        "esp_idf_import_component.bzl",
+        "esp_idf_import_project.bzl",
+        "esp_idf_package.bzl",
+        "esp_idf_partition.bzl",
+        "esp_idf_project.bzl",
+        "extensions.bzl",
+        "kconfig.bzl",
+        "private/__init__.py",
+        "providers.bzl",
+        "python_tools.bzl",
+        "repositories.bzl",
+        "tools.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)

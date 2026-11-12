@@ -1,0 +1,455 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+py_test(
+    name = "esp_idf_entry_analysis_test",
+    timeout = "long",
+    srcs = ["entry_analysis_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "entry_analysis_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_execution_platforms_test",
+    timeout = "long",
+    srcs = ["execution_platforms_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "execution_platforms_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_host_repositories_test",
+    timeout = "long",
+    srcs = ["host_repositories_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "host_repositories_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_releases_test",
+    timeout = "long",
+    srcs = ["releases_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "releases_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_action_templates_test",
+    timeout = "long",
+    srcs = ["action_templates_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "action_templates_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_repository_cache_test",
+    timeout = "long",
+    srcs = ["repository_cache_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "repository_cache_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_tool_repository_cache_test",
+    timeout = "long",
+    srcs = ["tool_repository_cache_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "tool_repository_cache_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_tools_manifest_test",
+    timeout = "long",
+    srcs = ["tools_manifest_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "tools_manifest_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/importer:esp_idf_importer",
+        "//esp_idf/private/runtime:flash_command_sources",
+        "//esp_idf/private/runtime:runtime_sources",
+        "//esp_idf/private/runtime:tools_sources",
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_python_repositories_test",
+    timeout = "eternal",
+    srcs = ["python_repositories_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "python_repositories_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_python_indexes_test",
+    timeout = "long",
+    srcs = ["python_indexes_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "python_indexes_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        "//tests/support:esp_idf_support",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_managed_manifest_analysis_test",
+    timeout = "long",
+    srcs = ["managed_manifest_analysis_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "managed_manifest_analysis_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+exports_files(
+    [
+        "__init__.py",
+        "entry_analysis_test.py",
+        "bazel_compatibility_test.py",
+        "managed_manifest_analysis_test.py",
+        "component_catalog_test.py",
+        "managed_inputs_test.py",
+        "execution_platforms_test.py",
+        "host_repositories_test.py",
+        "releases_test.py",
+        "source_views_test.py",
+        "example_archive_cache_test.py",
+        "repository_cache_test.py",
+        "action_templates_test.py",
+        "network_policy_test.py",
+        "python_repositories_test.py",
+        "python_indexes_test.py",
+        "tool_repository_cache_test.py",
+        "tools_manifest_test.py",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "__init__.py",
+        "action_templates_test.py",
+        "bazel_compatibility_test.py",
+        "component_catalog_test.py",
+        "entry_analysis_test.py",
+        "example_archive_cache_test.py",
+        "execution_platforms_test.py",
+        "host_repositories_test.py",
+        "managed_inputs_test.py",
+        "managed_manifest_analysis_test.py",
+        "network_policy_test.py",
+        "python_indexes_test.py",
+        "python_repositories_test.py",
+        "releases_test.py",
+        "repository_cache_test.py",
+        "source_views_test.py",
+        "tool_repository_cache_test.py",
+        "tools_manifest_test.py",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "esp_idf_managed_inputs_test",
+    timeout = "long",
+    srcs = ["managed_inputs_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "managed_inputs_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = ["@rules_python//python/runfiles"],
+)
+
+py_test(
+    name = "esp_idf_source_views_test",
+    srcs = ["source_views_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "source_views_test.py",
+    python_version = "3.12",
+    tags = ["local"],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_component_catalog_test",
+    timeout = "long",
+    srcs = ["component_catalog_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "component_catalog_test.py",
+    python_version = "3.12",
+    tags = ["local"],
+    deps = [
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+        "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_network_policy_test",
+    timeout = "long",
+    srcs = [
+        "action_templates_test.py",
+        "network_policy_test.py",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "network_policy_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_bazel_compatibility_test",
+    timeout = "long",
+    srcs = ["bazel_compatibility_test.py"],
+    data = ["@esp_idf_test_bazel//:esp_idf_bazel"],
+    legacy_create_init = False,
+    main = "bazel_compatibility_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_example_archive_cache_test",
+    timeout = "long",
+    srcs = ["example_archive_cache_test.py"],
+    data = ["@esp_idf_test_bazel//:esp_idf_bazel"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "example_archive_cache_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "requires-network",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)

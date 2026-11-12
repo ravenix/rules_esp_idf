@@ -1,0 +1,14 @@
+module(name = "esp_idf_example_cxx_exceptions")
+
+bazel_dep(name = "rules_esp_idf", version = "0.0.0")
+local_path_override(
+    module_name = "rules_esp_idf",
+    path = "../../../..",
+)
+
+idf = use_extension("@rules_esp_idf//esp_idf:extensions.bzl", "esp_idf")
+idf.sdk(
+    name = "example_sdk",
+    version = "6.1",
+)
+use_repo(idf, "example_sdk", esp_idf_example_sources = "example_sdk_sources")

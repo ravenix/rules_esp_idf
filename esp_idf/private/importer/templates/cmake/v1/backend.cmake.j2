@@ -1,0 +1,67 @@
+{% macro preamble(imported=false) %}
+{% if adapted %}
+{% if not imported %}
+include("$ENV{IDF_PATH}/tools/cmake/project.cmake")
+{% endif %}
+set(PROJECT_VER "bazel-sdk-version")
+function(__component_get_requirements)
+  ___component_get_requirements(${ARGN})
+  idf_build_get_property(targets __COMPONENT_TARGETS)
+  set(manifests "")
+  foreach(target IN LISTS targets)
+    __component_get_property(name ${target} COMPONENT_NAME)
+    __component_get_property(dir ${target} COMPONENT_DIR)
+    list(APPEND manifests "${name}" "${dir}")
+  endforeach()
+  if(manifests)
+    idf_build_get_property(python PYTHON)
+    execute_process(COMMAND "${python}" "{{ adapter }}" --manifests
+      "${CMAKE_BINARY_DIR}/bazel-manifests.cmake" ${manifests}
+      RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+      message(FATAL_ERROR "ESP-IDF declared manifest import failed")
+    endif()
+    include("${CMAKE_BINARY_DIR}/bazel-manifests.cmake")
+  endif()
+endfunction()
+{% endif %}
+{% endmacro %}
+{% macro initialize() %}
+{% endmacro %}
+{% macro metadata() %}
+idf_build_get_property(included BUILD_COMPONENTS)
+# Older SDK descriptions omit component properties. Export those same upstream
+# properties without inferring requirements from optional link interfaces.
+if(NOT COMMAND __build_component_info)
+  set(esp_idf_components "{}")
+  foreach(component IN LISTS included)
+    string(JSON esp_idf_components SET "${esp_idf_components}" "${component}" "{}")
+    foreach(property COMPONENT_DIR COMPONENT_TYPE INCLUDE_DIRS REQUIRES PRIV_REQUIRES MANAGED_REQUIRES MANAGED_PRIV_REQUIRES)
+      idf_component_get_property(value "${component}" "${property}")
+      make_json_list("${value}" value)
+      string(JSON esp_idf_components SET "${esp_idf_components}" "${component}" "${property}" "${value}")
+    endforeach()
+    idf_component_get_property(type "${component}" COMPONENT_TYPE)
+    set(file "")
+    if(type STREQUAL "LIBRARY")
+      idf_component_get_property(lib "${component}" COMPONENT_LIB)
+      set(file "$<TARGET_LINKER_FILE:${lib}>")
+    endif()
+    make_json_list("${file}" file)
+    string(JSON esp_idf_components SET "${esp_idf_components}" "${component}" "FILE" "${file}")
+  endforeach()
+  idf_build_get_property(common __COMPONENT_REQUIRES_COMMON)
+  make_json_list("${common}" common)
+  set(esp_idf_description "{}")
+  string(JSON esp_idf_description SET "${esp_idf_description}" components "${esp_idf_components}")
+  string(JSON esp_idf_description SET "${esp_idf_description}" common "${common}")
+  file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/sdk-component-properties.json" CONTENT "${esp_idf_description}")
+endif()
+{% endmacro %}
+{% macro finalize() %}
+{% endmacro %}
+{% macro manifest_include() %}
+{% endmacro %}
+{% macro probe_component() %}
+idf_component_register(SRCS "probe.c" "probe.cpp" "probe.S" REQUIRES bazel_application_base)
+{% endmacro %}

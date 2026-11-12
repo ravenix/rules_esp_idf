@@ -1,0 +1,9 @@
+{% for name, version in versions %}
+idf_component_set_property({{ name | cmake_quote }} COMPONENT_VERSION {{ version | cmake_quote }})
+{% endfor %}
+{% for name, property, value in properties %}
+idf_component_set_property({{ name | cmake_quote }} {{ property }} {{ value | cmake_quote }} APPEND)
+{% endfor %}
+{% if not versions and not properties %}
+{{ "\n" -}}
+{% endif %}

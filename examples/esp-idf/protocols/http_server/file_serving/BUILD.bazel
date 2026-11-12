@@ -1,0 +1,151 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_embed", "esp_idf_image", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+
+esp_idf_embed(
+    name = "favicon",
+    src = "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/favicon.ico",
+    logical_name = "favicon.ico",
+    mode = "binary",
+)
+
+esp_idf_embed(
+    name = "upload_page",
+    src = "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/upload_script.html",
+    logical_name = "upload_script.html",
+    mode = "binary",
+)
+
+esp_idf_component(
+    name = "connection",
+    srcs = [
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/addr_from_stdin.c",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/connect.c",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/protocol_examples_utils.c",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/stdin_out.c",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/wifi_connect.c",
+    ],
+    hdrs = [
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/include/addr_from_stdin.h",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/include/example_common_private.h",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/include/protocol_examples_common.h",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/include/protocol_examples_thread_config.h",
+        "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/include/protocol_examples_utils.h",
+    ],
+    component_name = "protocol_examples_common",
+    includes = ["include"],
+    local_deps = [
+        "@example_components//:components",
+        "@example_sdk//components:console",
+        "@example_sdk//components:esp_driver_gpio",
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_event",
+        "@example_sdk//components:esp_wifi",
+        "@example_sdk//components:lwip",
+        "@example_sdk//components:vfs",
+    ],
+    project_kconfigs = ["@esp_idf_example_sources//:examples/common_components/protocol_examples_common/Kconfig.projbuild"],
+    deps = ["@example_sdk//components:esp_netif"],
+)
+
+esp_idf_component(
+    name = "application",
+    srcs = [
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/file_server.c",
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/file_serving_example_common.h",
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/main.c",
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/mount.c",
+    ],
+    local_deps = [
+        ":favicon",
+        ":upload_page",
+        ":connection",
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_driver_usb_serial_jtag",
+        "@example_sdk//components:esp_event",
+        "@example_sdk//components:esp_http_server",
+        "@example_sdk//components:esp_netif",
+        "@example_sdk//components:fatfs",
+        "@example_sdk//components:log",
+        "@example_sdk//components:nvs_flash",
+        "@example_sdk//components:spiffs",
+        "@example_sdk//components:vfs",
+    ],
+    project_kconfigs = ["@esp_idf_example_sources//:examples/protocols/http_server/file_serving/main/Kconfig.projbuild"],
+)
+
+esp_idf_project(
+    name = "configuration_project",
+    cmake_inputs = ["@esp_idf_example_sources//:examples/protocols/http_server/file_serving/partitions_example.csv"],
+    project_name = "file_serving",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v2",
+    defaults = [
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/sdkconfig.defaults",
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/sdkconfig.ci.spiffs",
+        "sdkconfig.bazel.defaults",
+    ],
+    project = ":configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "bootloader_configuration",
+    build_system = "v2",
+    defaults = [
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/sdkconfig.defaults",
+        "@esp_idf_example_sources//:examples/protocols/http_server/file_serving/sdkconfig.ci.spiffs",
+        "sdkconfig.bazel.defaults",
+    ],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "esp32c6",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "bootloader_image",
+    chip = "esp32c6",
+    config = ":bootloader_configuration",
+)
+
+esp_idf_partition(
+    name = "bootloader_partition",
+    image = ":bootloader_image",
+    layout = ":image",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "factory_partition",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":bootloader_partition",
+        ":factory_partition",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+        "sdkconfig.bazel.defaults",
+    ],
+    visibility = ["//visibility:public"],
+)

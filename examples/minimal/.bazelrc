@@ -1,0 +1,4 @@
+common --enable_bzlmod
+common --lockfile_mode=off
+build --incompatible_strict_action_env
+build --@rules_esp_idf//:chip=esp32c5

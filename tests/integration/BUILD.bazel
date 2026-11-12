@@ -1,0 +1,272 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+# Tests validate the rules-owned catalog through public source registrations.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/repositories:release_catalog.bzl", "ESP_IDF_RELEASES")
+
+package(default_visibility = ["//visibility:public"])
+
+[
+    py_test(
+        name = "esp_idf_release_" + version.replace(".", "_").replace("-", "_") + "_test",
+        timeout = "eternal",
+        srcs = ["sdk_test.py"],
+        args = [
+            "--probe",
+            "release",
+            "--version",
+            version,
+        ],
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "sdk_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = ["//tests/support:esp_idf_support"],
+    )
+    for version in ESP_IDF_RELEASES
+]
+
+test_suite(
+    name = "esp_idf_release_archives_tests",
+    tags = ["manual"],
+    tests = [":esp_idf_release_" + version.replace(".", "_").replace("-", "_") + "_test" for version in ESP_IDF_RELEASES],
+)
+
+[
+    py_test(
+        name = "esp_idf_" + probe + "_test",
+        timeout = "eternal",
+        srcs = ["sdk_test.py"],
+        args = [
+            "--probe",
+            probe,
+        ],
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "sdk_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = ["//tests/support:esp_idf_support"],
+    )
+    for probe in [
+        "cache",
+        "chips",
+        "sdks",
+        "execution",
+        "image",
+        "bindings",
+        "build",
+        "smoke",
+        "configuration",
+        "project",
+    ]
+]
+
+# Version/system tests share the same build/cache probe and isolated fixtures.
+# SDK 6.0's imported bootloader explicitly uses v1 alongside its v2 application.
+[
+    py_test(
+        name = "esp_idf_" + case + "_test",
+        timeout = "eternal",
+        srcs = ["sdk_test.py"],
+        args = [
+            "--probe",
+            "build",
+            "--version",
+            version,
+            "--chip",
+            chip,
+            "--build-system",
+            system,
+            "--manifest-probe",
+        ] + (["--bootloader-build-system=v1"] if case == "v60_v2" else []) + (["--legacy-drivers"] if legacy_drivers else []),
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "sdk_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = ["//tests/support:esp_idf_support"],
+    )
+    for case, version, chip, system, legacy_drivers in [
+        ("v50_classic", "5.0", "esp32c3", "v1", True),
+        ("v50_patch", "5.0.9", "esp32c3", "v1", True),
+        ("v51_classic", "5.1", "esp32c3", "v1", True),
+        ("v51_patch", "5.1.7", "esp32c3", "v1", True),
+        ("v52_classic", "5.2", "esp32c3", "v1", True),
+        ("v52_patch", "5.2.8", "esp32c3", "v1", True),
+        ("v53_classic", "5.3", "esp32c6", "v1", False),
+        ("v53_patch", "5.3.6", "esp32c6", "v1", False),
+        ("v54_classic", "5.4", "esp32c6", "v1", False),
+        ("v55_classic", "5.5", "esp32c6", "v1", False),
+        ("v60_v2", "6.0", "esp32c5", "v2", False),
+        ("v61_classic", "6.1-beta1", "esp32c5", "v1", False),
+        ("v61_v2", "6.1-beta1", "esp32c5", "v2", False),
+    ]
+]
+
+test_suite(
+    name = "esp_idf_build_systems_tests",
+    tags = ["manual"],
+    tests = [":esp_idf_" + case + "_test" for case in [
+        "v50_classic",
+        "v50_patch",
+        "v51_classic",
+        "v51_patch",
+        "v52_classic",
+        "v52_patch",
+        "v53_classic",
+        "v53_patch",
+        "v60_v2",
+        "v54_classic",
+        "v55_classic",
+        "v61_classic",
+        "v61_v2",
+    ]],
+)
+
+test_suite(
+    name = "esp_idf_sdk_tests",
+    tags = ["manual"],
+    tests = [":esp_idf_network_test"] + [":esp_idf_" + probe + "_test" for probe in [
+        "cache",
+        "chips",
+        "sdks",
+        "execution",
+        "image",
+        "bindings",
+        "build",
+        "smoke",
+        "configuration",
+        "project",
+    ]],
+)
+
+exports_files(
+    [
+        "sdk_test.py",
+        "examples_test.py",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "examples_test.py",
+        "sdk_test.py",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "esp_idf_network_test",
+    timeout = "eternal",
+    srcs = ["sdk_test.py"],
+    args = [
+        "--probe",
+        "smoke",
+        "--manifest-probe",
+        "--network-probe",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "sdk_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+[
+    py_test(
+        name = "esp_idf_example_" + name + "_test",
+        timeout = "eternal",
+        srcs = ["examples_test.py"],
+        args = ["--example=" + path] + (["--cache-probe"] if name in [
+            "file_serving",
+            "plugins",
+        ] else []),
+        data = [
+            "//tests/distribution:esp_idf_release",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "examples_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = [
+            "//tests/support:esp_idf_support",
+            "@esp_python_tool_pyelftools//:pkg",
+        ],
+    )
+    for name, path in [
+        ("hello_world", "get-started/hello_world"),
+        ("nvs_rw_value", "storage/nvs/nvs_rw_value"),
+        ("exceptions", "cxx/exceptions"),
+        ("station", "wifi/getting_started/station"),
+        ("file_serving", "protocols/http_server/file_serving"),
+        ("native_ota_example", "system/ota/native_ota_example"),
+        ("multi_config", "build_system/cmake/multi_config"),
+        ("conditional_component", "build_system/cmakev2/features/conditional_component"),
+        ("plugins", "build_system/cmake/plugins"),
+    ]
+]
+
+test_suite(
+    name = "esp_idf_examples_test",
+    tags = ["manual"],
+    tests = [":esp_idf_example_" + name + "_test" for name in [
+        "hello_world",
+        "nvs_rw_value",
+        "exceptions",
+        "station",
+        "file_serving",
+        "native_ota_example",
+        "multi_config",
+        "conditional_component",
+        "plugins",
+    ]],
+)

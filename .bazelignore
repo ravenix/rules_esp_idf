@@ -1,0 +1,2 @@
+# Independent example projects are packaged through explicit source-file targets.
+# Root validation selects named suites; standalone examples use their own MODULE.

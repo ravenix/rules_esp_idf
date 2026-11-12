@@ -1,0 +1,754 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_dependency_group", "esp_idf_embed", "esp_idf_image", "esp_idf_import_component", "esp_idf_import_project", "esp_idf_kconfig", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+
+# Tests select one SDK-owned local flash capability.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/commands:flash.bzl", "esp_idf_flash_command")
+
+# SDK-free tests exercise the production catalog boundary.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/rules:catalogs.bzl", "esp_idf_component_catalog")
+
+# Production operator boundary is exercised by SDK-free analysis fixtures.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/rules:flash_runtime.bzl", "esp_idf_local_flash_runtime")
+
+# buildifier: disable=bzl-visibility
+
+# buildifier: disable=bzl-visibility
+load(":entry_test.bzl", "esp_idf_cmake_input_files_test", "esp_idf_cmake_input_path_test", "esp_idf_config_test", "esp_idf_data_table_test", "esp_idf_declaration_test", "esp_idf_image_actions_test", "esp_idf_image_test", "esp_idf_import_project_test", "esp_idf_import_references_test", "esp_idf_independent_config_test", "esp_idf_invalid_condition_test", "esp_idf_invalid_data_table_test", "esp_idf_invalid_defaults_test", "esp_idf_invalid_package_test", "esp_idf_layout_compatibility_test", "esp_idf_layout_inputs_test", "esp_idf_missing_layout_test", "esp_idf_native_inputs_test", "esp_idf_native_resources_test", "esp_idf_native_version_missing_test", "esp_idf_package_metadata_test", "esp_idf_placement_probe", "esp_idf_project_import_root_test", "esp_idf_project_kconfig_test", "esp_idf_project_manifest_test", "esp_idf_shared_image_test", "esp_idf_table_actions_test", "esp_idf_table_mismatch_test", "esp_idf_unbound_test", "esp_idf_variant_probe", "esp_idf_variants_test")
+load(":fixtures.bzl", "esp_idf_fixture_runtime", "esp_idf_fixture_sdk")
+load(":flash_test.bzl", "esp_idf_fixture_driver", "esp_idf_flash_command_test", "esp_idf_flash_configuration_test", "esp_idf_flash_probe", "esp_idf_mismatched_flash_sdk_test", "esp_idf_missing_flash_package_test", "esp_idf_missing_flash_port_test")
+
+package(default_visibility = ["//visibility:public"])
+
+esp_idf_fixture_runtime(
+    name = "runtime",
+    lock = "requirements.txt",
+    tool = "tool.py",
+)
+
+toolchain(
+    name = "fixture_toolchain",
+    toolchain = ":runtime",
+    toolchain_type = "//esp_idf/toolchains:execution_type",
+)
+
+esp_idf_fixture_sdk(
+    name = "sdk",
+    files = ["components/partition_table/partitions_singleapp.csv"],
+    root = "Kconfig",
+    tool = "tool.py",
+)
+
+cc_library(
+    name = "ordinary",
+    srcs = ["native.c"],
+)
+
+esp_idf_component_catalog(
+    name = "catalog",
+    release = "fixture-release",
+    roots = {"idf_component.yml": "analysis"},
+    runtime_key = "fixture",
+)
+
+exports_files(glob(["*"]))
+
+config_setting(
+    name = "fixture_chip",
+    flag_values = {"//:chip": "fixture"},
+)
+
+esp_idf_fixture_sdk(
+    name = "foreign_sdk",
+    identity = "foreign-sdk",
+    root = "Kconfig",
+    tool = "tool.py",
+)
+
+esp_idf_embed(
+    name = "binary_resource",
+    src = "idf_component.yml",
+    logical_name = "binary.bin",
+)
+
+esp_idf_embed(
+    name = "text_resource",
+    src = "native.c",
+    logical_name = "text.txt",
+    mode = "text",
+)
+
+esp_idf_fixture_driver(
+    name = "operator_driver",
+    source = "tool.py",
+)
+
+esp_idf_local_flash_runtime(
+    name = "operator_runtime",
+    binary = ":operator_driver",
+    host = "linux-amd64",
+    lock_runfile = "fixture/requirements.txt",
+    python_metadata = "",
+    python_version = "3.12",
+    release = "fixture-release",
+)
+
+esp_idf_flash_probe(name = "flash_probe")
+
+esp_idf_fixture_sdk(
+    name = "different_sdk",
+    identity = "foreign-sdk",
+    root = "Kconfig",
+)
+
+esp_idf_flash_command(
+    name = "fixture_flash",
+    runtime = ":operator_runtime",
+    sdk = ":sdk",
+    tags = ["manual"],
+)
+
+esp_idf_flash_command(
+    name = "mismatched_sdk_flash",
+    runtime = ":operator_runtime",
+    sdk = ":different_sdk",
+    tags = ["manual"],
+)
+
+esp_idf_import_component(
+    name = "manifest_reference",
+    all_components = True,
+    catalog = ":catalog",
+)
+
+esp_idf_import_component(
+    name = "imported",
+    srcs = ["imported.c"],
+    cmake_lists = "CMakeLists.txt",
+)
+
+filegroup(
+    name = "extra_kconfig_roots",
+    srcs = ["Kconfig.extra"],
+)
+
+esp_idf_import_component(
+    name = "sdk_reference",
+    component_name = "gpio",
+    sdk_identity = "fixture-sdk",
+)
+
+esp_idf_import_component(
+    name = "managed_reference",
+    catalog = ":catalog",
+    identity = "vendor/managed",
+)
+
+filegroup(
+    name = "multiple_cmake_inputs",
+    srcs = [
+        "first.csv",
+        "second.csv",
+    ],
+)
+
+esp_idf_component(
+    name = "child",
+    srcs = ["native.c"],
+    project_kconfigs = ["Kconfig"],
+    deps = [":ordinary"],
+)
+
+esp_idf_dependency_group(
+    name = "conditional",
+    kconfig_conditions = [esp_idf_kconfig.equals("ENABLED", True)],
+    deps = [":child"],
+)
+
+esp_idf_dependency_group(
+    name = "dependency_group",
+    deps = [
+        ":conditional",
+        ":imported",
+        ":manifest_reference",
+    ],
+)
+
+esp_idf_dependency_group(
+    name = "nested_group",
+    deps = [":dependency_group"],
+)
+
+esp_idf_component(
+    name = "application",
+    srcs = ["native.c"],
+    deps = [
+        ":nested_group",
+    ],
+)
+
+esp_idf_component(
+    name = "selected",
+    srcs = ["native.c"],
+    copts = select({
+        ":fixture_chip": ["-DFIXTURE"],
+        "//conditions:default": ["-DOTHER"],
+    }),
+)
+
+esp_idf_component(
+    name = "project_kconfig",
+    kconfigs = ["Kconfig.extra"],
+)
+
+esp_idf_component(
+    name = "native_resources",
+    srcs = [
+        "idf_component.yml",
+        "native.c",
+    ],
+    linker_fragments = ["CMakeLists.txt"],
+    local_deps = [
+        ":ordinary",
+        ":binary_resource",
+    ],
+    local_includes = ["internal"],
+    alwayslink = True,
+)
+
+esp_idf_dependency_group(
+    name = "import_references",
+    deps = [
+        ":managed_reference",
+        ":sdk_reference",
+    ],
+)
+
+esp_idf_dependency_group(
+    name = "invalid_condition",
+    kconfig_conditions = [json.encode(dict(
+        program = [["not"]],
+        schema = 1,
+    ))],
+)
+
+esp_idf_import_project(
+    name = "project_import",
+    srcs = ["CMakeLists.txt"],
+    cmake_lists = "CMakeLists.txt",
+)
+
+esp_idf_project(
+    name = "configuration_project",
+    cmake_inputs = [":multiple_cmake_inputs"],
+    kconfig_inputs = ["Kconfig.extra"],
+    kconfigs = [":extra_kconfig_roots"],
+    project_name = "fixture",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_project(
+    name = "derived_project",
+    cmake_inputs = [":multiple_cmake_inputs"],
+    project_name = "fixture",
+    project_version = "1",
+    deps = [":selected"],
+)
+
+esp_idf_project(
+    name = "native_version_missing_project",
+    cmake_inputs = [":multiple_cmake_inputs"],
+    project_name = "fixture",
+    project_version = "",
+    tags = ["manual"],
+)
+
+esp_idf_import_project(
+    name = "boot_configuration_project",
+    srcs = ["CMakeLists.txt"],
+    cmake_lists = "CMakeLists.txt",
+)
+
+esp_idf_project(
+    name = "native_configuration_project",
+    project_name = "native",
+    project_version = "1",
+    deps = [":native_resources"],
+)
+
+esp_idf_project(
+    name = "project_manifest_config_project",
+    cmake_inputs = [":multiple_cmake_inputs"],
+    kconfig_inputs = ["Kconfig.extra"],
+    kconfigs = [":extra_kconfig_roots"],
+    project_name = "fixture",
+    project_version = "1",
+    tags = ["manual"],
+    deps = [":application"],
+)
+
+esp_idf_project(
+    name = "project_kconfig_image_config_project",
+    cmake_inputs = [":multiple_cmake_inputs"],
+    kconfig_inputs = ["Kconfig.extra"],
+    kconfigs = [":extra_kconfig_roots"],
+    project_name = "fixture",
+    project_version = "1",
+    tags = ["manual"],
+    deps = [":application"] + [":project_kconfig"],
+)
+
+esp_idf_project(
+    name = "native_image_config_project",
+    project_name = "native",
+    project_version = "1",
+    deps = [":native_resources"] + [
+        ":binary_resource",
+        ":text_resource",
+    ],
+)
+
+esp_idf_project(
+    name = "direct_import_project",
+    project_name = "direct",
+    project_version = "1",
+    deps = [":imported"],
+)
+
+esp_idf_import_project(
+    name = "arbitrary_import",
+    srcs = ["CMakeLists.txt"],
+    cmake_lists = "CMakeLists.txt",
+    cmake_target = "recover",
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v2",
+    project = ":configuration_project",
+    sdk = ":sdk",
+)
+
+esp_idf_config(
+    name = "derived",
+    build_system = "v2",
+    defaults = [],
+    project = ":derived_project",
+    sdk = ":sdk",
+)
+
+esp_idf_config(
+    name = "native_version_missing",
+    build_system = "v2",
+    defaults = [],
+    project = ":native_version_missing_project",
+    sdk = ":foreign_sdk",
+    tags = ["manual"],
+)
+
+esp_idf_config(
+    name = "boot_configuration",
+    build_system = "v2",
+    defaults = ["boot.defaults"],
+    project = ":boot_configuration_project",
+    sdk = ":sdk",
+)
+
+esp_idf_config(
+    name = "native_configuration",
+    build_system = "v2",
+    project = ":native_configuration_project",
+    sdk = ":sdk",
+)
+
+esp_idf_config(
+    name = "project_manifest_config",
+    build_system = "v2",
+    project = ":project_manifest_config_project",
+    sdk = ":sdk",
+    tags = ["manual"],
+)
+
+esp_idf_config(
+    name = "project_kconfig_image_config",
+    build_system = "v2",
+    project = ":project_kconfig_image_config_project",
+    sdk = ":sdk",
+    tags = ["manual"],
+)
+
+esp_idf_config(
+    name = "native_image_config",
+    build_system = "v2",
+    project = ":native_image_config_project",
+    sdk = ":sdk",
+)
+
+esp_idf_config(
+    name = "invalid_defaults",
+    build_system = "v2",
+    defaults = [":configuration"],
+    project = ":configuration_project",
+    sdk = ":sdk",
+    tags = ["manual"],
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "fixture",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "derived_first",
+    chip = "fixture",
+    config = ":derived",
+)
+
+esp_idf_image(
+    name = "derived_same",
+    chip = "fixture",
+    config = ":derived",
+)
+
+esp_idf_image(
+    name = "derived_other",
+    chip = "other",
+    config = ":derived",
+)
+
+esp_idf_variant_probe(
+    name = "variants",
+    images = [
+        ":derived_first",
+        ":derived_same",
+        ":derived_other",
+    ],
+)
+
+esp_idf_image(
+    name = "project_manifest",
+    chip = "fixture",
+    config = ":project_manifest_config",
+    tags = ["manual"],
+)
+
+esp_idf_image(
+    name = "other_boot",
+    chip = "other",
+    config = ":boot_configuration",
+)
+
+esp_idf_image(
+    name = "project_kconfig_image",
+    chip = "fixture",
+    config = ":project_kconfig_image_config",
+    tags = ["manual"],
+)
+
+esp_idf_image(
+    name = "native_image",
+    chip = "fixture",
+    config = ":native_image_config",
+)
+
+esp_idf_image(
+    name = "other_boot_layout_image",
+    chip = "other",
+    config = ":configuration",
+)
+
+esp_idf_partition(
+    name = "checked_application",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_partition(
+    name = "checked_other_boot",
+    image = ":other_boot",
+    layout = ":other_boot_layout_image",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "wrong_table",
+    image = ":image",
+    partition = "factory",
+    tags = ["manual"],
+)
+
+esp_idf_partition(
+    name = "invalid_data_table",
+    src = "native.c",
+    layout = ":application",
+    partition = "storage",
+    tags = ["manual"],
+)
+
+esp_idf_partition(
+    name = "data_table",
+    src = "native.c",
+    layout = ":image",
+    partition = "storage",
+)
+
+esp_idf_partition(
+    name = "missing_data_layout",
+    src = "native.c",
+    partition = "storage",
+    tags = ["manual"],
+)
+
+esp_idf_partition(
+    name = "second_application_partition",
+    image = ":image",
+    partition = "ota_0",
+)
+
+esp_idf_placement_probe(
+    name = "shared_placements",
+    partitions = [
+        ":checked_application",
+        ":second_application_partition",
+    ],
+)
+
+esp_idf_shared_image_test(
+    name = "shared_image_test",
+    target_under_test = ":shared_placements",
+)
+
+esp_idf_package(
+    name = "invalid_chip_package",
+    partitions = [
+        ":checked_other_boot",
+        ":checked_application",
+    ],
+    tags = ["manual"],
+)
+
+esp_idf_package(
+    name = "package_metadata",
+    partitions = [":checked_application"],
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = glob(["*"]) + ["components/partition_table/partitions_singleapp.csv"],
+)
+
+esp_idf_config_test(
+    name = "configuration_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_declaration_test(
+    name = "declaration_test",
+    target_under_test = ":application",
+)
+
+esp_idf_image_actions_test(
+    name = "image_actions_test",
+    target_under_test = ":image",
+)
+
+esp_idf_image_test(
+    name = "image_test",
+    target_under_test = ":image",
+)
+
+esp_idf_unbound_test(
+    name = "unbound_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_variants_test(
+    name = "variants_test",
+    target_under_test = ":variants",
+)
+
+esp_idf_native_version_missing_test(
+    name = "native_version_missing_test",
+    target_under_test = ":native_version_missing",
+)
+
+esp_idf_project_manifest_test(
+    name = "project_manifest_test",
+    target_under_test = ":project_manifest",
+)
+
+esp_idf_invalid_package_test(
+    name = "invalid_chip_package_test",
+    target_under_test = ":invalid_chip_package",
+)
+
+esp_idf_package_metadata_test(
+    name = "package_metadata_test",
+    target_under_test = ":package_metadata",
+)
+
+esp_idf_table_mismatch_test(
+    name = "table_mismatch_test",
+    target_under_test = ":wrong_table",
+)
+
+esp_idf_invalid_data_table_test(
+    name = "invalid_data_table_test",
+    target_under_test = ":invalid_data_table",
+)
+
+esp_idf_project_kconfig_test(
+    name = "project_kconfig_test",
+    target_under_test = ":project_kconfig_image",
+)
+
+esp_idf_data_table_test(
+    name = "data_table_test",
+    target_under_test = ":data_table",
+)
+
+esp_idf_native_resources_test(
+    name = "native_resources_test",
+    target_under_test = ":native_image",
+)
+
+esp_idf_native_inputs_test(
+    name = "native_inputs_test",
+    target_under_test = ":native_configuration",
+)
+
+esp_idf_declaration_test(
+    name = "dependency_group_test",
+    target_under_test = ":nested_group",
+)
+
+esp_idf_import_references_test(
+    name = "import_references_test",
+    target_under_test = ":import_references",
+)
+
+esp_idf_cmake_input_path_test(
+    name = "cmake_input_path_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_cmake_input_files_test(
+    name = "cmake_input_files_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_flash_configuration_test(
+    name = "flash_configuration_test",
+    target_under_test = ":flash_probe",
+)
+
+esp_idf_flash_command_test(
+    name = "flash_command_test",
+    target_under_test = ":fixture_flash",
+)
+
+esp_idf_missing_flash_package_test(
+    name = "missing_flash_package_test",
+    target_under_test = ":fixture_flash",
+)
+
+esp_idf_mismatched_flash_sdk_test(
+    name = "mismatched_flash_sdk_test",
+    target_under_test = ":mismatched_sdk_flash",
+)
+
+esp_idf_missing_flash_port_test(
+    name = "missing_flash_port_test",
+    target_under_test = ":fixture_flash",
+)
+
+esp_idf_invalid_condition_test(
+    name = "invalid_condition_test",
+    target_under_test = ":invalid_condition",
+)
+
+esp_idf_table_actions_test(
+    name = "table_actions_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_layout_inputs_test(
+    name = "layout_inputs_test",
+    target_under_test = ":configuration",
+)
+
+esp_idf_independent_config_test(
+    name = "independent_config_test",
+    target_under_test = ":boot_configuration",
+)
+
+esp_idf_project_import_root_test(
+    name = "project_import_root_test",
+    target_under_test = ":direct_import_project",
+)
+
+esp_idf_import_project_test(
+    name = "import_project_test",
+    target_under_test = ":arbitrary_import",
+)
+
+esp_idf_layout_compatibility_test(
+    name = "layout_compatibility_test",
+    target_under_test = ":checked_other_boot",
+)
+
+esp_idf_missing_layout_test(
+    name = "missing_layout_test",
+    target_under_test = ":missing_data_layout",
+)
+
+esp_idf_invalid_defaults_test(
+    name = "invalid_defaults_test",
+    target_under_test = ":invalid_defaults",
+)
+
+test_suite(
+    name = "esp_idf_analysis_tests",
+    tests = [
+        ":cmake_input_files_test",
+        ":cmake_input_path_test",
+        ":configuration_test",
+        ":data_table_test",
+        ":declaration_test",
+        ":dependency_group_test",
+        ":flash_command_test",
+        ":flash_configuration_test",
+        ":image_actions_test",
+        ":image_test",
+        ":import_project_test",
+        ":import_references_test",
+        ":independent_config_test",
+        ":invalid_chip_package_test",
+        ":invalid_condition_test",
+        ":invalid_data_table_test",
+        ":invalid_defaults_test",
+        ":layout_compatibility_test",
+        ":layout_inputs_test",
+        ":mismatched_flash_sdk_test",
+        ":missing_flash_package_test",
+        ":missing_flash_port_test",
+        ":missing_layout_test",
+        ":native_inputs_test",
+        ":native_resources_test",
+        ":native_version_missing_test",
+        ":package_metadata_test",
+        ":project_import_root_test",
+        ":project_kconfig_test",
+        ":project_manifest_test",
+        ":shared_image_test",
+        ":table_actions_test",
+        ":table_mismatch_test",
+        ":unbound_test",
+        ":variants_test",
+    ],
+)

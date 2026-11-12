@@ -1,0 +1,6 @@
+common --enable_bzlmod
+common --lockfile_mode=off
+build --incompatible_strict_action_env
+
+# This independent project explicitly selects ESP32-C6 for direct configuration targets.
+build --@rules_esp_idf//:chip=esp32c6

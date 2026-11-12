@@ -1,0 +1,69 @@
+name: rules_esp_idf
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        bazel: ['9.0.2', '9.3.1']
+    env:
+      USE_BAZEL_VERSION: ${{ matrix.bazel }}
+      RULES_ESP_IDF_TEST_BAZEL_VERSION: ${{ matrix.bazel }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+      - name: Check Starlark formatting and lint
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/bazelbuild/buildtools.git "$RUNNER_TEMP/buildtools"
+          git -C "$RUNNER_TEMP/buildtools" checkout b1e23f1025b8556cc75eebb28ff7f40b8930d353
+          go -C "$RUNNER_TEMP/buildtools" build -o "$RUNNER_TEMP/buildifier" ./buildifier
+          "$RUNNER_TEMP/buildifier" -mode=check -lint=warn -r .
+      - name: Unit and Starlark analysis tests
+        run: bazel test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests
+      - name: Repository cache and release archive tests
+        run: bazel test //tests:esp_idf_repository_tests //tests/distribution:esp_idf_archive_test
+      - name: Prepare documentation and release artifact
+        run: bazel build //docs:esp_idf_api //tests/distribution:esp_idf_release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rules_esp_idf-review-${{ matrix.bazel }}
+          path: |
+            bazel-bin/docs/*.md
+            bazel-bin/tests/distribution/rules_esp_idf.tar.gz
+      - name: Extract the complete standalone repository
+        run: tar -xzf bazel-bin/tests/distribution/rules_esp_idf.tar.gz -C "$RUNNER_TEMP"
+      - name: Validate the extracted repository
+        working-directory: ${{ runner.temp }}/rules_esp_idf
+        run: |
+          bazel --output_base="$RUNNER_TEMP/extracted-output" test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests
+          bazel --output_base="$RUNNER_TEMP/extracted-output" build //docs:esp_idf_api
+  sdk-tests:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+      - name: SDK graph, build and cache regression tests
+        run: bazel test //tests:esp_idf_sdk_tests //tests/integration:esp_idf_build_systems_tests //tests/integration:esp_idf_examples_test --local_test_jobs=1 --test_timeout=7200 --test_output=errors
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdk-validation
+          path: |
+            bazel-testlogs/**/test.log
+            bazel-testlogs/**/test.outputs/outputs.zip

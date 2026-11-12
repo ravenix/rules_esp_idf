@@ -1,0 +1,22 @@
+module(name = "esp_idf_example_system_ota_native_ota_example")
+
+bazel_dep(name = "rules_esp_idf", version = "0.0.0")
+local_path_override(
+    module_name = "rules_esp_idf",
+    path = "../../../../..",
+)
+
+idf = use_extension("@rules_esp_idf//esp_idf:extensions.bzl", "esp_idf")
+idf.sdk(
+    name = "example_sdk",
+    version = "6.1",
+)
+use_repo(idf, "example_sdk", esp_idf_example_sources = "example_sdk_sources")
+
+components = use_extension("@rules_esp_idf//esp_idf:component_manager.bzl", "esp_idf_component_manager")
+components.from_manifest(
+    name = "example_components",
+    manifest = "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/idf_component.yml",
+    sdk = "@example_sdk//:sdk",
+)
+use_repo(components, "example_components")

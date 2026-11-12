@@ -1,0 +1,20 @@
+# SDK commands consume shared invocation settings from this package.
+# buildifier: disable=bzl-visibility
+load("//esp_idf/private/commands:settings.bzl", "esp_idf_command_port")
+
+package(default_visibility = ["//visibility:public"])
+
+label_flag(
+    name = "package",
+    build_setting_default = "//:_unconfigured",
+)
+
+esp_idf_command_port(
+    name = "port",
+    build_setting_default = "",
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = ["BUILD.bazel"],
+)

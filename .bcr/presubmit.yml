@@ -1,0 +1,15 @@
+tasks:
+  module:
+    platform: ubuntu2204
+    bazel: 9.3.1
+    test_targets:
+      - //tests:esp_idf_unit_tests
+      - //tests/analysis:esp_idf_analysis_tests
+      - //tests/distribution:esp_idf_archive_test
+
+  minimum:
+    platform: ubuntu2204
+    bazel: 9.0.2
+    test_targets:
+      - //tests:esp_idf_unit_tests
+      - //tests/analysis:esp_idf_analysis_tests

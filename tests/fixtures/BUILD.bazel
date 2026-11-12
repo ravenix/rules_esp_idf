@@ -1,0 +1,15 @@
+package(default_visibility = ["//tests:__subpackages__"])
+
+filegroup(
+    name = "esp_idf_image_fixture",
+    srcs = glob(["image/**"]),
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        ":esp_idf_image_fixture",
+    ],
+    visibility = ["//visibility:public"],
+)

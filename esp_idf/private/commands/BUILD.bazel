@@ -1,0 +1,24 @@
+"""Modular SDK command implementations and shared invocation contracts."""
+
+package(default_visibility = ["//visibility:private"])
+
+exports_files(
+    [
+        "common.bzl",
+        "flash.bzl",
+        "settings.bzl",
+        "BUILD.bazel",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "common.bzl",
+        "flash.bzl",
+        "settings.bzl",
+    ],
+    visibility = ["//visibility:public"],
+)

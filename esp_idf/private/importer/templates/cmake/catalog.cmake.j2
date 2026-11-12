@@ -1,0 +1,11 @@
+{% import "cmake/" ~ backend ~ "/backend.cmake.j2" as lifecycle with context %}
+cmake_minimum_required(VERSION 3.22)
+include({{ capture | cmake_quote }})
+{{ lifecycle.preamble() -}}
+project(bazel_sdk_catalog C CXX ASM)
+{{ lifecycle.initialize() -}}
+{{ lifecycle.metadata() -}}
+{{ lifecycle.finalize() -}}
+set(ESP_IDF_PROBE_SOURCE {{ source | cmake_quote }})
+set(esp_idf_synthetic_components main bazel_application_base)
+{% include "cmake/_public_context.cmake.j2" %}

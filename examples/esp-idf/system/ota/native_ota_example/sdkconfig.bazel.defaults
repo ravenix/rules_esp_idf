@@ -1,0 +1,6 @@
+# Interactive input keeps this standalone example independent of local networks.
+CONFIG_EXAMPLE_WIFI_SSID_PWD_FROM_STDIN=y
+CONFIG_EXAMPLE_FIRMWARE_UPG_URL="FROM_STDIN"
+
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="application_slots/partitions.csv"

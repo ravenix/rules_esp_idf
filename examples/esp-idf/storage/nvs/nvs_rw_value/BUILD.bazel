@@ -1,0 +1,81 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_image", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+
+esp_idf_component(
+    name = "application",
+    srcs = ["@esp_idf_example_sources//:examples/storage/nvs/nvs_rw_value/main/nvs_value_example_main.c"],
+    local_deps = [
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_driver_usb_serial_jtag",
+        "@example_sdk//components:log",
+        "@example_sdk//components:nvs_flash",
+        "@example_sdk//components:vfs",
+    ],
+)
+
+esp_idf_project(
+    name = "configuration_project",
+    project_name = "nvs_rw_value",
+    project_version = "1",
+    deps = [":application"],
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v2",
+    defaults = [],
+    project = ":configuration_project",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_config(
+    name = "bootloader_configuration",
+    build_system = "v2",
+    defaults = [],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "esp32c6",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "bootloader_image",
+    chip = "esp32c6",
+    config = ":bootloader_configuration",
+)
+
+esp_idf_partition(
+    name = "bootloader_partition",
+    image = ":bootloader_image",
+    layout = ":image",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "factory_partition",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":bootloader_partition",
+        ":factory_partition",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)

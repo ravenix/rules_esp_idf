@@ -1,0 +1,225 @@
+"""Compiler protocol equivalence, GNU response quoting and small process imports."""
+
+import contextlib
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from esp_idf.private.runtime import compilation, entry, launch
+
+ESP_IDF_COMPILER = next(
+    (
+        value.split("=", 1)[1]
+        for value in sys.argv[1:]
+        if value.startswith("--compiler=")
+    ),
+    None,
+)
+sys.argv[:] = [value for value in sys.argv if not value.startswith("--compiler=")]
+
+
+@contextlib.contextmanager
+def _esp_idf_directory(directory):
+    original = Path.cwd()
+    os.chdir(directory)
+    try:
+        yield
+    finally:
+        os.chdir(original)
+
+
+def _esp_idf_expand(arguments):
+    result = []
+    for argument in arguments:
+        if argument.startswith("@"):
+            result.extend(_esp_idf_expand(shlex.split(Path(argument[1:]).read_text())))
+        else:
+            result.append(argument)
+    return result
+
+
+class EspIdfLaunchTest(unittest.TestCase):
+    def test_response_quoting_and_nested_files(self):
+        with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
+            arguments = [
+                "",
+                "space value",
+                'quote"value',
+                "slash\\value",
+                "line\nvalue",
+                "tab\tvalue",
+                "ü",
+                "'single'",
+            ]
+            compilation.esp_idf_write_response("nested.rsp", arguments)
+            compilation.esp_idf_write_response("outer.rsp", ["@nested.rsp", "last"])
+            self.assertEqual(_esp_idf_expand(["@outer.rsp"]), arguments + ["last"])
+            with self.assertRaisesRegex(ValueError, "NUL"):
+                compilation.esp_idf_write_response("bad.rsp", ["bad\0argument"])
+
+    def test_json_and_response_commands_preserve_order_and_environment(self):
+        with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
+            spec = dict(
+                compiler="tools/target-gcc",
+                output="objects/unit.o",
+                source="some source.cpp",
+                options=["-Og", "-g", "@flags.rsp"],
+                includes=["headers with spaces"],
+                defines=[' VALUE="a b" '],
+                identity="unchanged identity",
+                sdk="sdk",
+                configuration="configuration",
+                tool_environment={"ESP_IDF_LAUNCH_TEST": "declared"},
+            )
+            compilation.esp_idf_write_response("flags.rsp", ["-fno-common"])
+            before, after = launch.esp_idf_unit_arguments(spec)
+            compilation.esp_idf_write_response(
+                "arguments/compile/unit/before.rsp", before
+            )
+            compilation.esp_idf_write_response(
+                "arguments/compile/unit/after.rsp", after
+            )
+            commands = []
+
+            def esp_idf_capture(arguments, **kwargs):
+                self.assertEqual(os.environ["ESP_IDF_LAUNCH_TEST"], "declared")
+                commands.append([arguments[0], *_esp_idf_expand(arguments[1:])])
+
+            with (
+                patch.dict(os.environ),
+                patch.object(launch.subprocess, "run", esp_idf_capture),
+            ):
+                compilation.esp_idf_write_json(
+                    "legacy.cpp.json", dict(spec, output="ignored-output")
+                )
+                with (
+                    patch.dict(
+                        os.environ, {"RULES_ESP_IDF_LAUNCH": '{"cc":"unselected-gcc"}'}
+                    ),
+                    patch.object(
+                        sys,
+                        "argv",
+                        ["main", "build_unit", "legacy.cpp.json", spec["output"]],
+                    ),
+                ):
+                    entry.esp_idf_main()
+                bindings = dict(
+                    cxx="tools/target-g++",
+                    compile="compile",
+                    arguments="arguments",
+                    environment=spec["tool_environment"],
+                )
+                with (
+                    patch.dict(
+                        os.environ, {"RULES_ESP_IDF_LAUNCH": json.dumps(bindings)}
+                    ),
+                    patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "main",
+                            "esp_idf_build_unit",
+                            "compile/unit/unread.cpp.json",
+                            spec["output"],
+                        ],
+                    ),
+                ):
+                    entry.esp_idf_main()
+                self.assertEqual(commands[0], commands[1])
+                self.assertTrue(commands[0][0].endswith("/tools/target-g++"))
+                members = ["objects/b.o", "objects/a.o", "objects/b.o"]
+                archive = dict(spec, output="archives/unit.a", members=members)
+                compilation.esp_idf_write_response(
+                    "archive.rsp", ["rcsD", archive["output"], *members]
+                )
+                launch.esp_idf_archive_action(archive)
+                launch.esp_idf_response_action(
+                    "build_archive",
+                    archive["output"],
+                    "tools/target-ar",
+                    ["archive.rsp"],
+                    spec["tool_environment"],
+                )
+                self.assertEqual(commands[2], commands[3])
+            self.assertEqual(
+                launch.esp_idf_driver("target-gcc.exe", "g++"), "target-g++.exe"
+            )
+            with self.assertRaisesRegex(ValueError, "Expected an SDK GCC"):
+                launch.esp_idf_driver("unselected-cc", "ar")
+
+    def test_compile_entry_does_not_load_graph_or_generator_modules(self):
+        code = """import sys
+from unittest.mock import patch
+from esp_idf.private.runtime import entry, launch
+sys.argv = ["main", "esp_idf_build_unit", "compile/unit/unread.c.json", "out.o"]
+with patch.dict("os.environ", {"RULES_ESP_IDF_LAUNCH": '{"cc":"gcc","compile":"compile","arguments":"arguments","environment":{}}'}), patch.object(launch, "esp_idf_run"):
+    entry.esp_idf_main()
+assert not any(name in sys.modules for name in (
+    "esp_idf.private.runtime.tools", "esp_idf.private.runtime.build",
+    "esp_idf.private.runtime.compilation", "esp_idf.private.importer.source_inputs",
+    "esp_idf.private.importer.harness", "esp_idf.private.importer.rendering",
+    "esp_idf.private.importer.component_catalog", "elftools", "jinja2", "markupsafe"))
+"""
+        subprocess.run([sys.executable, "-c", code], check=True)
+
+    @unittest.skipUnless(
+        ESP_IDF_COMPILER, "Supply --compiler=<declared SDK GCC> for a real driver probe"
+    )
+    def test_real_gnu_driver_produces_identical_objects(self):
+        with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
+            Path("unit ü space.c").write_text(
+                "const char *value=VALUE;\nint unit(void){return 7;}\n"
+            )
+            compilation.esp_idf_write_response(
+                "extra.rsp", ["-g", "-Og", "-ffile-prefix-map=line\nvalue=."]
+            )
+            spec = dict(
+                compiler=ESP_IDF_COMPILER,
+                output="objects/unit.o",
+                source="unit ü space.c",
+                options=["@extra.rsp"],
+                includes=["headers with spaces\tand\nü"],
+                defines=['VALUE="quote\\" slash\\\\ space ü"'],
+                identity="unit",
+                sdk="sdk",
+                configuration="configuration",
+                tool_environment={},
+            )
+            before, after = launch.esp_idf_unit_arguments(spec)
+            compilation.esp_idf_write_response("before.rsp", before)
+            compilation.esp_idf_write_response("after.rsp", after)
+            launch.esp_idf_unit_action(spec)
+            expected = Path(spec["output"]).read_bytes()
+            Path(spec["output"]).unlink()
+            launch.esp_idf_response_action(
+                "build_unit",
+                spec["output"],
+                spec["compiler"],
+                ["before.rsp", "after.rsp"],
+                {},
+            )
+            self.assertEqual(Path(spec["output"]).read_bytes(), expected)
+            ar = launch.esp_idf_driver(ESP_IDF_COMPILER, "ar")
+            for members in ([spec["output"], spec["output"]], []):
+                archive = dict(spec, output="archives/unit.a", members=members)
+                launch.esp_idf_archive_action(archive)
+                expected = Path(archive["output"]).read_bytes()
+                Path(archive["output"]).unlink()
+                compilation.esp_idf_write_response(
+                    "archive.rsp", ["rcsD", archive["output"], *archive["members"]]
+                )
+                launch.esp_idf_response_action(
+                    "build_archive", archive["output"], ar, ["archive.rsp"], {}
+                )
+                self.assertEqual(Path(archive["output"]).read_bytes(), expected)
+                Path(archive["output"]).unlink()
+
+
+if __name__ == "__main__":
+    unittest.main()

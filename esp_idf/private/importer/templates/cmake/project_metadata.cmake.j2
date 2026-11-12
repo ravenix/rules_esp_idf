@@ -1,0 +1,26 @@
+{% import "cmake/" ~ backend ~ "/backend.cmake.j2" as lifecycle with context %}
+set(ESP_IDF_PROBE_SOURCE {{ source | cmake_quote }})
+set(esp_idf_synthetic_components "")
+{{ lifecycle.metadata() -}}
+add_library(bazel_context_base OBJECT "${ESP_IDF_PROBE_SOURCE}/main/probe.c" "${ESP_IDF_PROBE_SOURCE}/main/probe.cpp" "${ESP_IDF_PROBE_SOURCE}/main/probe.S")
+foreach(property COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
+  idf_build_get_property(value ${property})
+  set_property(TARGET bazel_context_base PROPERTY ${property} "${value}")
+endforeach()
+{% include "cmake/_public_context.cmake.j2" %}
+# Resolve metadata after the top-level project and its SDK initialization.
+# Quoted JSON preserves native names and versions without guessing source syntax.
+function(esp_idf_project_json_string result value)
+  string(REPLACE "\\" "\\\\" value "${value}")
+  string(REPLACE "\"" "\\\"" value "${value}")
+  string(REPLACE "\n" "\\n" value "${value}")
+  string(REPLACE "\r" "\\r" value "${value}")
+  string(REPLACE "\t" "\\t" value "${value}")
+  set(${result} "\"${value}\"" PARENT_SCOPE)
+endfunction()
+idf_build_get_property(esp_idf_native_project_name PROJECT_NAME)
+idf_build_get_property(esp_idf_native_project_version PROJECT_VER)
+esp_idf_project_json_string(esp_idf_project_name_json "${esp_idf_native_project_name}")
+esp_idf_project_json_string(esp_idf_project_version_json "${esp_idf_native_project_version}")
+file(WRITE "${CMAKE_BINARY_DIR}/sdk-project-metadata.json"
+  "{\"project_name\":${esp_idf_project_name_json},\"project_version\":${esp_idf_project_version_json}}\n")

@@ -1,0 +1,14 @@
+.section .rodata.embedded,"a",@progbits
+.global {{ symbol }}
+{{ symbol }}:
+.global _binary_{{ binary_symbol }}_start
+_binary_{{ binary_symbol }}_start:
+{% for start in range(0, payload | length, 16) %}
+.byte {{ payload[start:start + 16] | join(",") }}
+{% endfor %}
+.global _binary_{{ binary_symbol }}_end
+_binary_{{ binary_symbol }}_end:
+.global {{ symbol }}_length
+{{ symbol }}_length:
+.long {{ length }}
+.section .note.GNU-stack,"",@progbits
