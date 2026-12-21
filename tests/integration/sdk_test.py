@@ -6,8 +6,10 @@ import hashlib
 import subprocess
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
+import struct
 import sys
 import tempfile
 from unittest.mock import patch
@@ -299,7 +301,200 @@ esp_idf_image(name="imported_metadata_image", config=":imported_metadata", chip=
         subprocess.run(command + ["shutdown"], cwd=workspace, capture_output=True, timeout=60)
 
 
+class EspIdfRamProbe:
+    """Build small native/imported RAM variants and inspect their actual artifacts."""
+
+    def __init__(self, root, options):
+        from tests.support.image_fixture import esp_idf_prepare_ram_image
+
+        self.root = root
+        self.version = options.version or "6.1"
+        self.chip = options.chip or "esp32c5"
+        self.build_system = options.build_system or "v1"
+        self.workspace = esp_idf_prepare_ram_image(root / "consumer", version=self.version,
+            chip=self.chip, build_system=self.build_system)
+        self.command = [esp_idf_bazel(), "--nohome_rc", "--nosystem_rc", "--output_base=" + str(root / "output")]
+        self.reused_action_cache = bool(options.action_cache)
+        self.cache_options = ["--disk_cache=" + str(Path(options.action_cache).resolve() if options.action_cache else root / "actions")]
+        if self.reused_action_cache:
+            self.cache_options.append("--remote_download_regex=.*/_esp_idf_internal/[^/]+_config/model[.]json")
+        if options.repository_cache:
+            self.cache_options.append("--repository_cache=" + options.repository_cache)
+        self.names = ["native_ram", "imported_ram", "native_pure", "imported_pure"]
+        self.targets = ["//:" + name + "_image" for name in self.names]
+        self.output_path = None
+        self.profile_paths = {}
+        self.report = dict(version=self.version, chip=self.chip, build_system=self.build_system,
+            status="running", stages={}, reused_action_cache=self.reused_action_cache)
+
+    def _artifact(self, relative):
+        paths = list(self.output_path.glob("*/bin/" + relative))
+        if len(paths) != 1 or not paths[0].is_file() or not paths[0].stat().st_size:
+            raise AssertionError("Expected one nonempty artifact: " + relative)
+        return paths[0]
+
+    def _read_profile(self, model):
+        resolved = json.loads(model.read_text())
+        assert resolved["build_system"] == self.build_system, model
+        return resolved["profiles"]["build"]
+
+    def _profile(self, name):
+        if name not in self.profile_paths:
+            self.profile_paths[name] = self._artifact("_esp_idf_internal/" + name + "_config/model.json")
+        return self._read_profile(self.profile_paths[name])
+
+    def _direct_profile(self, name):
+        result = subprocess.run(self.command + ["cquery", "//:" + name + "_config", "--output=files",
+            "--@rules_esp_idf//:chip=" + self.chip, "--noshow_progress", *self.cache_options],
+            cwd=self.workspace, capture_output=True, text=True, timeout=600, check=True)
+        models = [line for line in result.stdout.splitlines() if line.endswith("/model.json")]
+        assert len(models) == 1, models
+        return self._read_profile(self.output_path.parent / models[0])
+
+    def _build(self, stage, targets, expected_error=None, extra=()):
+        profile = self.root / (stage + ".profile.gz")
+        result = _esp_idf_smoke_command(self.command + ["build", *targets, "--jobs=4",
+            "--noslim_profile", "--noshow_progress", "--profile=" + str(profile),
+            *self.cache_options, *extra], self.workspace, self.root / (stage + ".log"))
+        if result.returncode:
+            server_log = self.root / "output/server/jvm.out"
+            if server_log.is_file():
+                shutil.copyfile(server_log, self.root / (stage + "-server.log"))
+        if expected_error is None:
+            if result.returncode:
+                raise RuntimeError(result.stderr[-12000:])
+        elif not result.returncode or not re.search(expected_error, result.stdout + result.stderr):
+            raise AssertionError("Expected " + expected_error + ":\n" + result.stderr[-12000:])
+        executed = execution_cache.esp_idf_local_spawn_mnemonics(profile)
+        self.report["stages"][stage] = dict(executed_spawn_mnemonics=executed,
+            expected_failure=expected_error is not None, processes=execution_cache.esp_idf_process_counts(result.stderr))
+        return executed
+
+    def _inspect(self, name):
+        from elftools.elf.elffile import ELFFile
+
+        profile = self._profile(name)
+        config = profile["config_values"]
+        assert config["IDF_TARGET"] == self.chip, name
+        assert config["APP_BUILD_TYPE_RAM"] is True, name
+        assert not config.get("APP_BUILD_USE_FLASH_SECTIONS"), name
+        assert bool(config.get("APP_BUILD_TYPE_PURE_RAM_APP")) == name.endswith("pure"), name
+        assert profile["size_policy"] == dict(type="ram_application"), name
+        assert "elf2image" in profile["image"]["arguments"], name
+        artifacts = {suffix: self._artifact(name + "_image/" + name + "_image." + suffix)
+            for suffix in ("elf", "map", "bin")}
+        # Read the native GNU linker's actual memory declarations, not a chip
+        # address/size table maintained by this rules module.
+        memory = artifacts["map"].read_text().split("Memory Configuration", 1)[1].split("Linker script and memory map", 1)[0]
+        regions = [(region, int(origin, 16), int(size, 16)) for region, origin, size in
+            re.findall(r"^(\S+)\s+0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)\b", memory, re.M)
+            if region != "*default*" and int(size, 16)]
+        assert regions, "Missing native linker RAM regions"
+        binary = artifacts["bin"].read_bytes()
+        magic, count, _, _, entry = struct.unpack_from("<BBBBI", binary)
+        assert magic == 0xE9 and count and b"ESP_IDF_RAM_FIXTURE" in binary, name
+        with artifacts["elf"].open("rb") as stream:
+            elf = ELFFile(stream)
+            assert elf.header["e_entry"] == entry, name
+            loads = [segment for segment in elf.iter_segments()
+                if segment["p_type"] == "PT_LOAD" and segment["p_memsz"]]
+            assert loads and any(segment["p_flags"] & 1 and segment["p_vaddr"] <= entry
+                < segment["p_vaddr"] + segment["p_memsz"] for segment in loads), name
+            sections = []
+            for section in elf.iter_sections():
+                if not section["sh_flags"] & 2 or not section["sh_size"]:
+                    continue
+                # The SDK can keep .flash.* names while aliasing their placement
+                # to SRAM. The resolved memory regions determine placement.
+                start, size = section["sh_addr"], section["sh_size"]
+                assert any(origin <= start and start + size <= origin + length
+                    for _, origin, length in regions), (name, section.name, hex(start), size)
+                sections.append(section.name)
+        return dict(entry=entry, load_segments=len(loads), allocated_sections=sections,
+            native_memory_regions=regions, conversion_arguments=profile["image"]["arguments"],
+            sha256={suffix: hashlib.sha256(path.read_bytes()).hexdigest() for suffix, path in artifacts.items()})
+
+    def _graph(self):
+        from tests.support.cache_graph import EspIdfGraph
+
+        result = subprocess.run(self.command + ["aquery", "deps(set(" + " ".join(self.targets) + "))",
+            "--output=jsonproto", "--noshow_progress", *self.cache_options],
+            cwd=self.workspace, capture_output=True, text=True, timeout=600)
+        (self.root / "graph.log").write_text(result.stderr)
+        if result.returncode:
+            raise RuntimeError(result.stderr[-8000:])
+        path = self.root / "graph.json"
+        path.write_text(result.stdout)
+        graph = EspIdfGraph(path)
+        selected = set().union(*(graph.reachable("/bin/" + name + "_image/") for name in self.names))
+        mnemonics = {graph.actions[index]["mnemonic"] for index in selected}
+        assert {"EspIdfConfigure", "EspIdfLink", "EspIdfImage"} <= mnemonics, mnemonics
+        assert not mnemonics & {"EspIdfPartitionTable", "EspIdfLayoutCompatibility", "EspIdfPartition", "EspIdfPackage"}, mnemonics
+        for index in selected:
+            action = graph.actions[index]
+            if action["mnemonic"].startswith("EspIdf"):
+                assert any(item["key"] == "block-network" for item in action.get("executionInfo", [])), action["mnemonic"]
+        self.report["graph"] = dict(reachable_mnemonics=sorted(mnemonics),
+            expanded_actions_in_aquery=False, image_has_no_publication_dependencies=True)
+
+    def run(self):
+        source = self.workspace / "main.c"
+        defaults = self.workspace / "sdkconfig.ram"
+        original_source, original_defaults = source.read_bytes(), defaults.read_bytes()
+        try:
+            executed = self._build("first", self.targets)
+            # Resolve this Bazel instance's output tree after the first build,
+            # independently of convenience symlinks and execroot repository names.
+            output = subprocess.run(self.command + ["info", "output_path"], cwd=self.workspace,
+                capture_output=True, text=True, timeout=180, check=True)
+            self.output_path = Path(output.stdout.strip())
+            if not self.reused_action_cache:
+                assert {"EspIdfCompile", "EspIdfArchive", "EspIdfLink", "EspIdfImage"} <= set(executed), executed
+            assert not set(executed) & {"EspIdfPartitionTable", "EspIdfLayoutCompatibility", "EspIdfPartition", "EspIdfPackage"}, executed
+            self.report["images"] = {name: self._inspect(name) for name in self.names}
+            assert not self._build("unchanged", self.targets), "Unchanged RAM build executed spawns"
+            for name in self.names:
+                assert self._inspect(name)["sha256"] == self.report["images"][name]["sha256"], name
+            self._graph()
+            self._build("flash", ["//:flash_package"])
+            assert self._profile("native_flash")["size_policy"] == dict(type="app_partition")
+            manifest = json.loads(self._artifact("flash_package/flasher_args.json").read_text())
+            assert "flash_partition.bin" in manifest["flash_files"].values(), manifest
+            for name in ("native_ram", "native_pure"):
+                self._build(name + "_publication", ["//:" + name + "_partition"],
+                    expected_error="RAM application has no flash partition placement",
+                    extra=["--output_groups=esp_idf_layout_evidence"])
+            defaults.write_text("CONFIG_APP_BUILD_TYPE_APP_2NDBOOT=y\n")
+            self._build("defaults_change", ["//:native_ram_config"],
+                extra=["--@rules_esp_idf//:chip=" + self.chip])
+            changed = self._direct_profile("native_ram")
+            assert not changed["config_values"].get("APP_BUILD_TYPE_RAM")
+            assert changed["size_policy"] == dict(type="app_partition"), changed["size_policy"]
+            defaults.write_bytes(original_defaults)
+            self._build("defaults_return", ["//:native_ram_image"])
+            restored = self._inspect("native_ram")["sha256"]
+            for suffix in ("elf", "bin"):
+                assert restored[suffix] == self.report["images"]["native_ram"]["sha256"][suffix]
+            source.write_text("volatile unsigned char esp_idf_ram_overflow[2 * 1024 * 1024];\n"
+                "void app_main(void) { esp_idf_ram_overflow[0] = 1; }\n")
+            overflow = self._build("overflow", ["//:native_ram_image"],
+                expected_error=r"overflowed|will not fit|not fit in region")
+            assert overflow.get("EspIdfLink") and not overflow.get("EspIdfImage"), overflow
+            self.report.update(status="passed", hardware_loading_tested=False)
+        except BaseException as error:
+            self.report.update(status="failed", error=str(error))
+            raise
+        finally:
+            source.write_bytes(original_source)
+            defaults.write_bytes(original_defaults)
+            (self.root / "report.json").write_text(json.dumps(self.report, sort_keys=True, indent=2) + "\n")
+            subprocess.run(self.command + ["shutdown"], cwd=self.workspace, capture_output=True, timeout=60)
+
+
 def esp_idf_run_probe(probe, root, options=None):
+    if probe == 'ram':
+        EspIdfRamProbe(root, options).run()
+        return
     if probe == 'project':
         esp_idf_project_probe(root, options)
         return
@@ -357,7 +552,7 @@ def esp_idf_run_probe(probe, root, options=None):
 
 def esp_idf_main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--probe', choices=['cache', 'chips', 'sdks', 'execution', 'image', 'bindings', 'build', 'release', 'smoke', 'configuration', 'project'], required=True)
+    parser.add_argument('--probe', choices=['cache', 'chips', 'sdks', 'execution', 'image', 'bindings', 'build', 'release', 'smoke', 'configuration', 'project', 'ram'], required=True)
     parser.add_argument("--reuse-archives-from", help="Optional existing output base with matching immutable tool extractions, consumed read-only by the isolated smoke fixture.")
     parser.add_argument("--repository-cache", help="Optional shared content-addressed download cache for smoke/build/configuration fixtures; output/action state remains isolated.")
     parser.add_argument("--spawn-strategy", choices=("sandboxed", "local"), default="sandboxed", help="Build/cache probe execution strategy; local proves functionality/reuse, not sandbox isolation.")

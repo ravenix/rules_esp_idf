@@ -6,6 +6,33 @@ import re
 from tests.support.paths import esp_idf_module_root
 
 
+def esp_idf_prepare_ram_image(destination, rules=None, version="6.1", chip="esp32c5", build_system="v1"):
+    """Materialize the small RAM/flash consumer with explicit SDK/backend selections."""
+    if build_system not in ("v1", "v2"):
+        raise ValueError("RAM fixture requires an explicit v1/v2 build system")
+    rules = Path(rules or esp_idf_module_root()).resolve()
+    source = rules / "tests/fixtures/ram"
+    if not source.is_dir():
+        raise FileNotFoundError("Declared RAM fixture is missing: " + str(source))
+    destination = Path(destination)
+    for path in source.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source)
+        target = destination / str(relative).removesuffix(".tpl")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        content = path.read_text().replace('"RULES_ROOT"', json.dumps(rules.as_posix()))
+        if relative.name == "MODULE.bazel.tpl":
+            content = content.replace('version = "6.1"', "version = " + json.dumps(version))
+        elif relative.name == "BUILD.bazel.tpl":
+            content = content.replace('chip = "esp32c5"', "chip = " + json.dumps(chip))
+            content = content.replace('build_system = "v1"', "build_system = " + json.dumps(build_system))
+        elif relative.as_posix() == "imported/CMakeLists.txt":
+            content = content.replace('BUILD_SYSTEM "v1"', 'BUILD_SYSTEM "' + build_system + '"')
+        target.write_text(content)
+    return destination
+
+
 def esp_idf_prepare_image(destination, rules=None, version=None, chip=None, build_system=None, manifest_probe=False,
                               legacy_drivers=False, bootloader_build_system=None):
     rules = Path(rules or esp_idf_module_root()).resolve()

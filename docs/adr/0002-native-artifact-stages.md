@@ -155,6 +155,15 @@ native declarations or execution-time CMake metadata. Imported configs prepare
 SDKCONFIG solely from their own defaults and publish their actual final Kconfig
 outputs with a model-digest check.
 
+Resolved `APP_BUILD_TYPE_RAM` selects a `ram_application` policy when the selected
+SDK image has no matching flash size-check producer. The native `elf2image`
+producer and exact arguments remain mandatory, and a matching flash policy is a
+configuration/producer contradiction. Missing checks never imply RAM mode.
+Linker scripts and RAM-region constraints remain SDK-owned. ELF/MAP/BIN retain
+the existing action/output boundaries; runtime memory sufficiency and loading are
+separate validation concerns. Legacy `APP_BUILD_TYPE_ELF_RAM` without native BIN
+conversion is not supported by this artifact contract.
+
 Each configured config owns demand-driven native layout and publication actions.
 Images forward those artifact handles; normal image outputs remain ELF/MAP/BIN.
 The native table descriptor binds actual CSV/binary digests and SDK/chip/settings.

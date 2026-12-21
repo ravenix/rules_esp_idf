@@ -128,8 +128,9 @@ def _esp_idf_artifact_metadata_command(build, edge, words, elf, binary, director
 class EspIdfArtifactRecipes:
     """Recognize selected SDK producers and reject every unmodeled side command."""
 
-    def __init__(self, build, snapshot, cmake_target):
+    def __init__(self, build, snapshot, cmake_target, ram_application):
         self.build, self.snapshot, self.cmake_target = build, snapshot, cmake_target
+        self.ram_application = ram_application
 
     def executable(self):
         executables = [
@@ -264,6 +265,10 @@ class EspIdfArtifactRecipes:
             if policy not in self.policies:
                 self.policies.append(policy)
             imported["known"].add(position)
+        if self.ram_application:
+            if self.policies:
+                raise ValueError("RAM application has a flash size policy")
+            self.policies.append(dict(type="ram_application"))
         if len(self.policies) != 1:
             raise ValueError(
                 "Expected one selected SDK size policy, found "
@@ -306,9 +311,11 @@ class EspIdfArtifactRecipes:
         return dict(arguments=self.conversion["arguments"]), self.policies[0]
 
 
-def esp_idf_artifact_recipes(build, snapshot, cmake_target=""):
-    """Import selected SDK producers, never synthesize flags from an image role."""
-    return EspIdfArtifactRecipes(build, snapshot, cmake_target).import_artifacts()
+def esp_idf_artifact_recipes(build, snapshot, cmake_target="", *, ram_application=False):
+    """Import selected SDK producers using the resolved SDK configuration."""
+    return EspIdfArtifactRecipes(
+        build, snapshot, cmake_target, ram_application
+    ).import_artifacts()
 
 
 def _esp_idf_manifest_reconfigure(build):

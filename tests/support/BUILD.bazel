@@ -19,7 +19,10 @@ py_library(
         "paths.py",
         "release_check.py",
     ],
-    data = ["//tests/fixtures:esp_idf_image_fixture"],
+    data = [
+        "//tests/fixtures:esp_idf_image_fixture",
+        "//tests/fixtures:esp_idf_ram_fixture",
+    ],
     imports = ["../.."],
     visibility = ["//tests:__subpackages__"],
     deps = [

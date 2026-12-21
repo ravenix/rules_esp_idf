@@ -145,6 +145,49 @@ class EspIdfPublicationTest(unittest.TestCase):
             self.partition_binding("large", partition="factory", model="app.json")
         self.assertFalse((self.root / "large.validation.json").exists())
 
+    def test_ram_image_rejects_layout_compatibility_with_optional_flash_settings(self):
+        for values in (self.settings, {"IDF_TARGET": "esp32c5"}):
+            self.write("ram.json", dict(profiles=dict(build=dict(
+                config_values=dict(values, APP_BUILD_TYPE_RAM=True),
+                size_policy=dict(type="ram_application"),
+            ))))
+            spec = self.compatibility_spec("ram.json", "ram")
+            with self.subTest(values=values, operation="layout_compatibility"):
+                with self.assertRaisesRegex(ValueError, "RAM application has no flash partition placement"):
+                    publication.esp_idf_publication_action(spec)
+                self.assertFalse(Path(spec["output"]).exists())
+            with self.subTest(values=values), self.assertRaisesRegex(
+                ValueError, "RAM application has no flash partition placement"
+            ):
+                self.partition_binding("ram", partition="factory", model="ram.json")
+            self.assertFalse((self.root / "ram.validation.json").exists())
+
+    def test_ram_image_rejects_placement_before_layout_compatibility(self):
+        self.write("ram.json", dict(profiles=dict(build=dict(
+            config_values={"IDF_TARGET": "esp32c5", "APP_BUILD_TYPE_RAM": True},
+            size_policy=dict(type="ram_application"),
+        ))))
+        for table_model in ("ram.json", "app.json"):
+            spec = dict(operation="partition", model=str(self.root / "ram.json"),
+                table_model=str(self.root / table_model), table=str(self.root / "table.json"),
+                table_binary=str(self.root / "table.bin"), binary=str(self.root / "app.bin"),
+                partition="factory", name="ram", compatibility=None,
+                validation=str(self.root / "ram.validation.json"))
+            with self.subTest(table_model=table_model), self.assertRaisesRegex(
+                ValueError, "RAM application has no flash partition placement"
+            ):
+                publication.esp_idf_publication_action(spec)
+
+    def test_package_rejects_a_model_changed_from_flash_to_ram(self):
+        app = self.partition_binding("factory", partition="factory", model="app.json")
+        self.write("app.json", dict(profiles=dict(build=dict(
+            config_values={"IDF_TARGET": "esp32c5", "APP_BUILD_TYPE_RAM": True},
+            size_policy=dict(type="ram_application"),
+        ))))
+        with self.assertRaisesRegex(ValueError, "RAM application has no flash partition placement"):
+            self.package([app])
+        self.assertFalse((self.root / "flasher_args.json").exists())
+
     def test_policy_settings_duplicate_and_overlapping_regions_are_rejected(self):
         changed = copy.deepcopy(self.settings)
         changed["ESPTOOLPY_FLASHMODE"] = "qio"

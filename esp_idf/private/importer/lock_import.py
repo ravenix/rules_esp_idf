@@ -448,6 +448,9 @@ class EspIdfImportSession:
             self.build,
             self.snapshot,
             self.project.get("cmake_target", "") if self.project else "",
+            ram_application=(
+                self.profiles[name]["config_values"].get("APP_BUILD_TYPE_RAM") is True
+            ),
         )
         self.profiles[name]["image"] = image_recipe
         self.profiles[name]["size_policy"] = size_policy

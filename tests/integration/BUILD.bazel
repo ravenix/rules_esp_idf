@@ -152,7 +152,10 @@ test_suite(
 test_suite(
     name = "esp_idf_sdk_tests",
     tags = ["manual"],
-    tests = [":esp_idf_network_test"] + [":esp_idf_" + probe + "_test" for probe in [
+    tests = [
+        ":esp_idf_network_test",
+        ":esp_idf_ram_tests",
+    ] + [":esp_idf_" + probe + "_test" for probe in [
         "cache",
         "chips",
         "sdks",
@@ -163,6 +166,54 @@ test_suite(
         "smoke",
         "configuration",
         "project",
+    ]],
+)
+
+[
+    py_test(
+        name = "esp_idf_ram_" + case + "_test",
+        timeout = "eternal",
+        srcs = ["sdk_test.py"],
+        args = [
+            "--probe=ram",
+            "--version=" + version,
+            "--chip=" + chip,
+            "--build-system=" + system,
+        ],
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "sdk_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = [
+            "//tests/support:esp_idf_support",
+            "@esp_python_tool_pyelftools//:pkg",
+        ],
+    )
+    for case, version, chip, system in [
+        ("v51", "5.1.7", "esp32c3", "v1"),
+        ("v61_v1", "6.1", "esp32c5", "v1"),
+        ("v61_v2", "6.1", "esp32c5", "v2"),
+        ("xtensa", "6.1", "esp32s3", "v1"),
+    ]
+]
+
+test_suite(
+    name = "esp_idf_ram_tests",
+    tags = ["manual"],
+    tests = [":esp_idf_ram_" + case + "_test" for case in [
+        "v51",
+        "v61_v1",
+        "v61_v2",
+        "xtensa",
     ]],
 )
 

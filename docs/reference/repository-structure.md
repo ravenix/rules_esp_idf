@@ -119,7 +119,8 @@ tests/
   unit/                      Parsers, canonical identities and runtime contracts
   analysis/                  Starlark provider/action and invalid-request tests
   repositories/              Fake SDK/tool archive and repository cache tests
-  fixtures/image/         Standalone generic image consumer templates
+  fixtures/image/            Standalone generic image consumer templates
+  fixtures/ram/              Native/imported RAM, pure-RAM and flash consumer
   support/                   Fixture construction, shared network controls and graph/execution diagnostics
   integration/               Explicit real-SDK tests
   distribution/              Release packaging and archive consumer tests

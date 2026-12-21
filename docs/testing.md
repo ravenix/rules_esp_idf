@@ -117,6 +117,17 @@ automatic native OTA inclusion/deduplication, empty native indexes, conflicting
 explicit/native placements, automatic primary table inclusion, binary/model/table evidence, incompatible settings, size
 limits, overlap, duplicate placement and partition names matching manifest fields.
 
+RAM artifact units cover the explicit resolved-mode opt-in, rejection of a
+matching flash size policy, preserved SDK conversion arguments and stamp helpers,
+and missing/ambiguous or unsupported producers. Publication units reject RAM
+image/layout compatibility and placement with both complete and absent flash
+settings, and reject a RAM model substituted after a flash placement proof was
+created. These checks are available through
+`//tests/unit:esp_idf_build_system_test` and
+`//tests/unit:esp_idf_publication_test`. They do not establish native RAM linking,
+BIN loading, runtime memory sufficiency or compatibility across SDK/chip/backend
+combinations; those require a separate Real-SDK scenario and hardware validation.
+
 Repository tests use tiny fake SDK/tool archives for actual provisioning rules,
 selection, complete tree watches, directory additions and restart/cache behavior.
 They check release/adapter/host validation, explicit local host policy, source
@@ -636,6 +647,67 @@ Restoring the original CMake input must reuse Configure. The probe requests only
 layout evidence and rejects compile/archive/link/image processes. Application
 image/cache tests separately check the binary descriptor's project name/version
 and embedded ELF digest against the actual published ELF in every build stage.
+
+## RAM Image Execution
+
+```sh
+bazel test //tests/integration:esp_idf_ram_tests --local_test_jobs=1 --test_timeout=7200
+```
+
+The named RAM cases declare SDK 5.1.7/ESP32-C3/v1, 6.1/ESP32-C5/v1,
+6.1/ESP32-C5/v2 and 6.1/ESP32-S3/v1. Each materializes an independent consumer
+from `tests/fixtures/ram` and starts with an ordinary image build in an isolated
+output base. Native and imported projects each build RAM and pure-RAM variants.
+The probe checks resolved Kconfig and image policy, nonempty ELF/MAP/BIN, allocated
+ELF sections against the native linker's memory declarations, executable entry-point
+membership and the BIN header/entry point and declared initialized payload. ELF
+parsing uses the reviewed pyelftools dependency. This inspection is not a complete
+BIN loader or runtime-memory proof.
+
+An unslimmed execution profile distinguishes actual compiler/archive/link/image
+spawns from registered actions. A separate aquery traverses ordinary image artifact
+dependencies and checks the absence of publication dependencies and preservation
+of `block-network`; it does not expose expanded compiler/archive actions. An
+unchanged build must execute no spawns and preserve output hashes. A defaults
+change from RAM to the ordinary application build type requests only configuration
+and must replace the resolved RAM policy with `app_partition`; returning to the
+original defaults must restore ELF/BIN bytes. A separate flash configuration must
+still publish its ordinary application image. RAM and pure-RAM image/layout
+compatibility requests must fail with the explicit RAM diagnostic. A retained
+2 MiB BSS object must fail at native linking before conversion. These checks do
+not load or execute firmware.
+
+The cases above are declared integration coverage. Executed results and any
+SDK/backend restrictions must be recorded separately; they do not establish the
+entire supported SDK/chip/worker matrix or hardware behavior.
+An optional `--test_arg=--action-cache=/path/to/cache` reuses a caller-selected
+action cache for adapter/debug replay. The report marks this with
+`reused_action_cache`; first-build compiler/archive/link/conversion execution is
+required only with the default initially empty private action cache. All artifact,
+unchanged-build, placement and overflow checks still apply to replay runs.
+
+Executed on Linux x86_64 with Bazel 9.3.1:
+
+| SDK | Chip | CMake | Executed coverage |
+| --- | --- | --- | --- |
+| 5.1.7 | ESP32-C3 | v1 | Complete RAM probe, with a caller-selected action cache |
+| 6.1 | ESP32-C5 | v1 | Complete RAM probe, with a caller-selected action cache |
+| 6.1 | ESP32-C5 | v2 | Complete RAM probe, with a caller-selected action cache |
+| 6.1 | ESP32-S3 | v1 | Complete RAM probe, with a caller-selected action cache |
+
+The completed probes validate all four native/imported RAM/pure-RAM variants,
+normal flash publication, both RAM placement rejections, RAM-to-flash policy
+selection and restoration, unchanged outputs and the native linker overflow
+failure. The 6.1/ESP32-C5/v1 initial image stage was also executed in an empty
+output base and private action cache: four Configure actions, 2,520 compiler
+actions, 258 archive actions and four link/conversion actions each produced all
+four ELF/MAP/BIN sets. The 5.1.7/ESP32-C3/v1 probe executed all initial image
+spawns (2,164 compiler and 154 archive actions, four link/conversion actions each)
+and the flash-publication spawns without disk-cache hits, using the supplied cache.
+Those counts describe this fixture, not resource budgets. The replay results do
+not establish an empty-action-cache run of every stage or another
+SDK/chip/backend combination. Hardware loading and runtime stack/heap sufficiency
+remain untested.
 
 ## Direct Diagnostics And Evidence Levels
 

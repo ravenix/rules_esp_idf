@@ -64,8 +64,13 @@ selected descriptor/binary and actual native bytes when present. No table is cop
 The placement's layout-evidence group requests only the descriptor or proof, with
 no image compilation. Producer presence is determined during execution.
 
-Applications require app partitions. Fixed-placement native policies check the
-primary bootloader. Raw data cannot replace executable images or the primary table.
+Application flash policies require app partitions. Fixed-placement native policies
+check the primary bootloader. Raw data cannot replace executable images or the
+primary table.
+The resolved `ram_application` image policy rejects checked flash placement,
+cross-config image/layout compatibility and package revalidation before accessing
+flash configuration fields. It grants no flash-publication capability. Raw
+ELF/MAP/BIN builds retain demand-driven layout/publication separation.
 Empty/oversized images, unsupported encryption, unknown names, incompatible
 settings and stale proofs fail. Schema-5 placement evidence binds table/model/BIN
 and optional compatibility-proof digests, selected partition, bounds, policy and

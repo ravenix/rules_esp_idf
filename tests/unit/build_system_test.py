@@ -1120,6 +1120,66 @@ class EspIdfProjectArtifactTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "size policy"):
                 build_system.esp_idf_artifact_recipes(root, snapshot, "chosen")
 
+    def test_ram_application_has_no_flash_size_check_producer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            snapshot = self.snapshot(root, ["elf2image"], ["bootloader", "0x1000"])
+            with self.assertRaisesRegex(ValueError, "RAM application has a flash size policy"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, ram_application=True)
+            snapshot.edges.pop()
+            image, policy = build_system.esp_idf_artifact_recipes(root, snapshot, ram_application=True)
+            self.assertEqual(image, {"arguments": ["elf2image"]})
+            self.assertEqual(policy, {"type": "ram_application"})
+            with self.assertRaisesRegex(ValueError, "size policy"):
+                build_system.esp_idf_artifact_recipes(root, snapshot)
+
+    def test_ram_application_preserves_sdk_arguments_and_stamp_protocols(self):
+        import shlex
+
+        arguments = ["--chip", "esp32c3", "elf2image", "--min-rev-full", "3"]
+        for prefix in (["python", "/declared/esptool.py"], ["python", "-m", "esptool"], ["esptool"]):
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                snapshot = self.snapshot(root, arguments, ["bootloader", "0x1000"], command_prefix=prefix)
+                snapshot.edges.pop()
+                conversion = snapshot.edges[0]
+                conversion["outputs"] = [str(root / ".bin_timestamp")]
+                conversion["variables"]["COMMAND"] += (
+                    " && " + shlex.join(["cmake", "-E", "md5sum", str(root / "arbitrary.bin")])
+                    + " > " + shlex.quote(str(root / ".bin_timestamp"))
+                )
+                self.assertEqual(
+                    build_system.esp_idf_artifact_recipes(root, snapshot, ram_application=True),
+                    (dict(arguments=arguments), dict(type="ram_application")),
+                )
+
+    def test_ram_application_still_requires_one_conversion_and_known_producers(self):
+        for case, error in (
+            ("missing", "one selected elf2image producer"),
+            ("ambiguous", "one selected elf2image producer"),
+            ("side_command", "Unsupported image producer command"),
+            ("competing", "Unsupported competing image producer"),
+            ("signing", "signing/encryption"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                snapshot = self.snapshot(root, ["elf2image"], ["bootloader", "0x1000"])
+                snapshot.edges.pop()
+                if case == "missing":
+                    snapshot.edges.clear()
+                elif case == "ambiguous":
+                    command = snapshot.edges[0]["variables"]["COMMAND"].replace("arbitrary.bin", "other.bin")
+                    snapshot.edges.append(dict(variables={"COMMAND": command}))
+                elif case == "side_command":
+                    snapshot.edges[0]["variables"]["COMMAND"] += " && patch_image arbitrary.bin"
+                elif case == "competing":
+                    snapshot.edges.append(dict(rule="CUSTOM_COMMAND", outputs=[str(root / "arbitrary.bin")],
+                        variables={"COMMAND": "patch_image arbitrary.bin"}))
+                else:
+                    snapshot.edges.append(dict(variables={"COMMAND": "python /sdk/espsecure.py sign-data"}))
+                with self.assertRaisesRegex(ValueError, error):
+                    build_system.esp_idf_artifact_recipes(root, snapshot, ram_application=True)
+
     def test_image_producer_allows_stamps_but_rejects_unknown_side_commands(self):
         import shlex
 

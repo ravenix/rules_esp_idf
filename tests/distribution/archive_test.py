@@ -37,6 +37,8 @@ class EspIdfArchiveTest(unittest.TestCase):
             "docs/reference/esp-idf-cache-audit.md",
             "tests/fixtures/image/MODULE.bazel.tpl",
             "tests/fixtures/image/.bazelversion",
+            "tests/fixtures/ram/MODULE.bazel.tpl",
+            "tests/fixtures/ram/imported/CMakeLists.txt",
             "docs/reference/repository-structure.md",
             "esp_idf/repositories.bzl",
             "esp_idf/defs.bzl",

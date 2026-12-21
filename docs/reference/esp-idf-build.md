@@ -1312,6 +1312,46 @@ uses the same package rule; its application BIN is the OTA payload, while table,
 manifest and native initialization files remain package metadata/flash artifacts.
 Operator settings enter no artifact actions.
 
+### RAM Images
+
+Select `CONFIG_APP_BUILD_TYPE_RAM=y` through an explicit defaults File on the
+image's `esp_idf_config`. The usual `esp_idf_image` rule produces ELF/MAP/BIN;
+`esp_idf_elf` and `esp_idf_binary` retain their existing output-group behavior.
+For example, with an existing project and selected SDK:
+
+```starlark
+esp_idf_config(
+    name = "ram_config",
+    sdk = "@esp_idf//:sdk",
+    project = ":project",
+    build_system = "v1",
+    defaults = ["sdkconfig.ram.defaults"],  # CONFIG_APP_BUILD_TYPE_RAM=y
+)
+esp_idf_image(name = "ram_image", config = ":ram_config", chip = "esp32c3")
+```
+
+This path requires the SDK's `APP_BUILD_TYPE_RAM` option and a selected native
+`elf2image` producer. ESP-IDF introduced that option with automatic BIN generation
+in 5.1; the 5.0 `APP_BUILD_TYPE_ELF_RAM` mode is outside this contract. SDK/chip and
+CMake backend combinations still require their own integration validation. The
+SDK describes RAM application builds as experimental.
+See [RAM execution coverage](../testing.md#ram-image-execution) for the declared
+matrix, executed cases and cache/hardware limits.
+
+The importer preserves the SDK conversion arguments. Resolved RAM configuration
+permits the absence of a flash size-check producer and records
+`size_policy = {"type": "ram_application"}` in the canonical model. A matching
+flash size check remains an error; missing/ambiguous conversions and unsupported
+side commands still fail. There is no inferred RAM mode from a missing check.
+
+The SDK linker checks static placement against its selected RAM regions. This
+does not establish runtime stack/heap sufficiency. Use the BIN with a compatible
+UART RAM loader, or the ELF with the SDK's target-specific JTAG initialization.
+RAM loading is separate from the module's flash command. Checked image placement,
+cross-config layout compatibility and package revalidation reject RAM images
+before accessing flash settings, including for `APP_BUILD_TYPE_PURE_RAM_APP`.
+Normal image builds do not request partition-table or flash-publication actions.
+
 ### Flash Package And Operator Runtime
 
 ```starlark

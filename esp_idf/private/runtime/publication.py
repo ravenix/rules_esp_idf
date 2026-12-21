@@ -20,8 +20,11 @@ def _esp_idf_read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def _esp_idf_profile(model):
-    return _esp_idf_read(model)["profiles"]["build"]
+def _esp_idf_flash_profile(model):
+    profile = model["profiles"]["build"]
+    if profile["size_policy"]["type"] == "ram_application":
+        raise ValueError("RAM application has no flash partition placement")
+    return profile
 
 
 def _esp_idf_layouts(model):
@@ -116,7 +119,8 @@ def _esp_idf_layout_constraints(values):
 
 def _esp_idf_compatibility_evidence(spec, table):
     model = _esp_idf_read(spec["model"])
-    settings, layout_config = _esp_idf_layout_settings(model["profiles"]["build"]["config_values"])
+    profile = _esp_idf_flash_profile(model)
+    settings, layout_config = _esp_idf_layout_settings(profile["config_values"])
     layouts = _esp_idf_layouts(model)
     # Source-selection settings describe a table producer, not the bootloader
     # that reads the resulting table from flash. Keep all physical/security
@@ -142,6 +146,7 @@ def _esp_idf_compatibility_evidence(spec, table):
 
 def _esp_idf_layout_compatibility(spec, table):
     model = _esp_idf_read(spec["model"])
+    _esp_idf_flash_profile(model)
     settings, layout_config = _esp_idf_layout_context(spec, model)
     if _esp_idf_layouts(model):
         own, _ = _esp_idf_resolved_table(spec, model, settings, layout_config)
@@ -165,6 +170,7 @@ def _esp_idf_filename(name):
 
 
 def _esp_idf_validation(spec, table):
+    profile = _esp_idf_flash_profile(_esp_idf_read(spec["model"])) if spec.get("model") else None
     if esp_idf_file_digest(spec["table_binary"]) != table["binary_sha256"]:
         raise ValueError("Partition-table binary differs from descriptor")
     compatibility = None
@@ -183,8 +189,7 @@ def _esp_idf_validation(spec, table):
     if slot["type"] == 3:
         raise ValueError("Primary partition table is included automatically by the package")
     policy, limit = None, slot["size"]
-    if spec.get("model"):
-        profile = _esp_idf_profile(spec["model"])
+    if profile is not None:
         if any(profile["config_values"][key] != value for key, value in table["settings"].items()):
             raise ValueError("Image and partition table have incompatible flash settings")
         policy = profile["size_policy"]
