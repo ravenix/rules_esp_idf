@@ -29,6 +29,8 @@ def _esp_idf_catalog_run(ctx, runtime, operation, request):
     request = dict(request, home = str(ctx.path(work + "/home")))
     ctx.file(work + "/request.json", json.encode(request))
     bootstrap = "import runpy,sys; from pathlib import Path; from runtime import esp_idf_check_snapshot; esp_idf_check_snapshot(Path(sys.argv.pop(1)).read_text(), sys.argv.pop(1)); runpy.run_path(sys.argv.pop(1), run_name='__main__')"
+
+    # Ten-minute repository SDK catalog invocation budget (not a BUILD timeout).
     result = ctx.execute([str(ctx.path(Label(runtime["python"]))), "-c", bootstrap, str(ctx.path(Label(runtime["lock"]))), runtime["python_version"], str(ctx.path(script)), operation, str(ctx.path(work + "/request.json"))], environment = {
         "PYTHONPATH": esp_idf_host_platform(metadata["resolution_host"]).path_separator.join([str(ctx.path(script).dirname), str(ctx.path(guard).dirname)] + [str(ctx.path(Label(root))) for root in roots]),
         "PYTHONNOUSERSITE": "1",
@@ -141,6 +143,9 @@ def esp_idf_component_manager_impl(ctx):
             records, visited, described, identities = {}, {}, {}, {}
             base = dict(sdk = str(sdk), version = release["version"], environment = tag.dependency_environment, builtins = builtins, download = tag.download_dependencies, provided = {identity: str(label) for identity, label in tag.provided_dependencies.items()})
             converged = False
+
+            # Bound dynamic manifest expansion to 1024 rounds; fail explicitly
+            # if it cannot converge, never publish an incomplete catalog.
             for _attempt in range(1024):
                 result = _esp_idf_catalog_run(ctx, runtime, "catalog", dict(base, manifests = manifests))
                 base["queries"] = result["queries"]

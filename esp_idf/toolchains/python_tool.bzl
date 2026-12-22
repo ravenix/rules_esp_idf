@@ -16,7 +16,12 @@ def _esp_idf_impl(ctx):
     files = depset([ctx.file.lock], transitive = [binary.files, binary.default_runfiles.files, binary.data_runfiles.files])
     return [DefaultInfo(files = files), EspIdfPythonActionInfo(host = ctx.attr.host, release = ctx.attr.release, executable = binary.files_to_run, arguments = [ctx.file.lock.path] + ctx.attr.arguments, lock = ctx.file.lock, files = files)]
 
+# Origin: rules_python python/config_settings:python_version.
+# Rationale: Canonical label identity follows repository mapping, not a copied version.
 _ESP_IDF_PYTHON_VERSION = str(Label("@rules_python//python/config_settings:python_version"))
+
+# Origin: root BUILD.bazel:active_context.
+# Rationale: Internal transition key shared by execution and operator normalization.
 _ESP_IDF_ACTIVE_CONTEXT = str(Label("//:active_context"))
 
 def _esp_idf_version_impl(_settings, attr):

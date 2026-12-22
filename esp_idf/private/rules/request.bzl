@@ -1,8 +1,19 @@
 """Private entry selection, removed before canonical compilation dependencies."""
 
+# Origin: root BUILD.bazel:link_dependencies.
+# Rationale: Internal transition/request identity; declarations remain independent of C++ execution.
 ESP_IDF_LINK_DEPENDENCIES = Label("//:link_dependencies")
+
+# Origin: root BUILD.bazel:image_request.
+# Rationale: Internal source/command request kind, isolated from compile recipes.
 ESP_IDF_IMAGE_REQUEST = Label("//:image_request")
+
+# Origin: root BUILD.bazel:entry_testonly.
+# Rationale: Forward Bazel testonly boundary through generated facade entries.
 ESP_IDF_ENTRY_TESTONLY = Label("//:entry_testonly")
+
+# Origin: root BUILD.bazel:_unconfigured sentinel.
+# Rationale: Canonical empty dependency setting; contains no consumer-selected toolchain.
 ESP_IDF_NO_DEPENDENCIES = Label("//:_unconfigured")
 
 def esp_idf_cleared_request():

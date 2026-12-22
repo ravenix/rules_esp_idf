@@ -31,6 +31,23 @@ hubs provide pinned Jinja2/MarkupSafe/packaging; SDK catalog units use the selec
 SDK Component Manager with network methods mocked. No consumer copies a Python
 archive override. Operator tests mock every hardware write.
 
+The canonical source-index/link projections in ADR 0016 have separate validation
+scope. Unit checks cover closed SDK-index merging without access to original SDK
+Files, index completeness, stable bodies vs changed directives/membership, exact
+factored File unions and arbitrary-suffix linker references with opaque fallbacks.
+The SDK-free fixture covers macro includes, forced configuration headers, comment
+image reuse, native membership/options, legacy JSON and clean replay. Compilers
+retain complete original input unions, including unused configuration definitions.
+Optional real GCC launcher tests compare the response-file and JSON paths.
+
+The structure suite enforces adjacent `Origin:` and `Rationale:` annotations for
+named Python/Starlark constants in production and test code. This checks coverage,
+not the truth of an annotation. It also checks the shared analysis/runtime Kconfig
+work budget. Publication tests vary the SDK parser's table size, exercise old/new
+type inventories and reject incompatible enum values or invalid geometry. Frozen
+ELF/archive fingerprints verify that library-derived enum values preserve the
+existing serialized contract. See [ADR 0017](adr/0017-traceable-constants.md).
+
 ## Small Contract Suites
 
 ```sh
@@ -583,13 +600,43 @@ build; an immutable SDK/tool checksum mismatch must fail rather than update a pi
 The image/bindings diagnostics use aquery and report ordinary stage declarations.
 Bazel 9.3.1 does not serialize these action templates or their expanded children in
 aquery output. The build probe actually compiles/packages the fixture, repeats unchanged builds,
-edits and restores a native source, and replays through a private disk cache into
-clean outputs. A native body edit must preserve configuration actions and rebuild
+edits and restores a native source, checks a trailing comment and an unused
+Kconfig value, and replays through a private disk cache into clean outputs. A
+native body edit must preserve configuration, SDK indexing and both planner actions and rebuild
 only the changed translation unit for each of the two application configurations.
-Archive/link stages follow their changed inputs. Logs must distinguish expanded
+Archive/link stages follow changed artifact bytes. A trailing source comment retains planning and published bytes; link reuse depends
+on whether the selected options permit a complete native-input projection. An unused Kconfig value repeats configuration and may recompile all header consumers;
+there is no compiler input/configuration filtering. Archives, conversion and image
+bytes remain unchanged for this fixture when object bytes are equal. Logs must distinguish expanded
 compiler actions from template declarations; no closure-only assertion substitutes
 for this per-unit execution check. Detailed reports separate executed spawns from
 cache-hit records; source return must reuse objects without compiler executions.
+The report includes stage wall times and actual compiler executions. Opaque compiler
+specs/responses retain complete native link bindings; a comment can therefore repeat
+linking even when archives and final image bytes are unchanged.
+
+The current compiler path has no GCC input-probing or classification actions.
+Previous whole-SDK probe experiments do not establish timings or cache counts for
+this path; fewer compiler starts alone are not a performance result.
+
+Executed on Linux x86_64 with Bazel 9.3.1: all 59 unit/analysis targets passed,
+including constant-origin coverage, Kconfig budget parity, changed SDK table
+geometry and frozen ELF/archive compatibility fingerprints. The SDK-free action
+template test passed both ordinary and conservative macro/forced-header cases
+with nested Bazel 9.0.2, including source/configuration edits, comment/link reuse,
+membership, legacy JSON and clean replay. The network test passed all twelve
+productive stages with positive reachable controls. Source-archive validation and
+the API documentation build passed; four real GCC launcher tests also passed.
+
+An isolated SDK 6.1-beta1 / ESP32-C5 / CMake v2 publication build executed two
+Configure, GeneratorPlan, GenerateSources and PartitionTable actions, one per
+Factory/OTA configuration. Both descriptors used the selected SDK's 4 KiB table
+reservation, and both native table binaries matched the existing fixture baseline.
+An unchanged repetition executed no productive processes. This requests layout
+evidence only: it does not compile, link or convert firmware. Other SDK table
+implementations, a full firmware cache probe for the current pipeline, remote
+workers/cache transport and hardware execution have not been revalidated here.
+Earlier RAM/SDK matrix records below do not extend that scope.
 
 Execution logs, profiles, hashes and complete declared input inventories remain
 separate evidence. Every whole-SDK build stage uses compact logs, including source

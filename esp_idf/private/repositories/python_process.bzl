@@ -26,6 +26,9 @@ def esp_idf_python_run(ctx, metadata, arguments, paths, executable = None, failu
         ctx.watch_tree(path)
     ctx.file("home/.keep", "", executable = False)
     deployment = ["--macos-deployment-target=11.0"] if metadata.get("execution_only") and esp_idf_host_platform(metadata["host"]).os == "osx" else []
+
+    # Provisioning timeout: 20 minutes, including source-wheel metadata work.
+    # This operator budget is not serialized into worker compiler identities.
     result = ctx.execute([
         str(python),
         "-I",
@@ -69,6 +72,8 @@ def esp_idf_python_check_interpreter(ctx, metadata):
     if result.stdout.strip() != metadata["python_version"]:
         fail("Python interpreter differs from declared python_version")
 
+# Origin: python_process.bzl esp_idf_python_run and reviewed resolver descriptor.
+# Rationale: Share complete provisioning-tool attrs without adding SDK selection to extraction.
 ESP_IDF_PYTHON_PROCESS_ATTRS = {
     "_tools": attr.label(default = Label("@esp_python_tools//:resolver.json")),
     "_host_tools": attr.label(default = Label("//esp_idf/private/importer:host_tools.py")),

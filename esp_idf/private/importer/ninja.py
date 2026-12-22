@@ -117,6 +117,8 @@ def esp_idf_ninja_edges(path):
 
 
 def esp_idf_response_arguments(value, depth=0, *, windows=None):
+    # Module work bound: allow eight nested response files, then reject cycles/
+    # pathological nesting; not a GCC or SDK limit.
     if depth > 8:
         raise ValueError("Recursive compiler response files")
     result = []

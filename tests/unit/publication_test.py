@@ -44,7 +44,7 @@ class EspIdfPublicationTest(unittest.TestCase):
     def write(self, name, value):
         publication.esp_idf_write_json(self.root / name, value)
 
-    def native_table(self, parsed):
+    def native_table(self, parsed, table_size=4096, types=None):
         from contextlib import ExitStack
         stack = ExitStack()
         model = json.loads((self.root / "app.json").read_text())
@@ -52,7 +52,7 @@ class EspIdfPublicationTest(unittest.TestCase):
         model["profiles"]["build"].update(artifacts=[dict(role="layout", binding="producer", output="$GEN/table.bin", source="$CMAKE_INPUT_0")])
         self.write("app.json", model)
         parser = SimpleNamespace(from_binary=lambda data: parsed)
-        module = stack.enter_context(patch.object(publication.tools, "_esp_idf_partition_module", return_value={"PartitionTable": parser}))
+        module = stack.enter_context(patch.object(publication.tools, "_esp_idf_partition_module", return_value={"PartitionTable": parser, "TYPES": types if types is not None else {"app": 0, "data": 1}, "PARTITION_TABLE_SIZE": table_size}))
         (self.root / "table.bin").write_bytes(b"table")
         return stack
 
@@ -298,6 +298,16 @@ class EspIdfPublicationTest(unittest.TestCase):
         self.assertEqual(value["partitions"]["partition_table"]["offset"], 32768)
         self.assertNotIn("model_sha256", value)
         self.assertEqual((self.root / "partitions.csv").read_text(), "factory,app,factory,0x10000,64K\n")
+        # A selected SDK's table geometry must change the descriptor, without
+        # changing the CSV or silently substituting our former 4 KiB literal.
+        with self.native_table(table, table_size=8192, types={"app": 0, "data": 1, "bootloader": 2, "partition_table": 3}):
+            publication.esp_idf_publication_action(spec)
+        self.assertEqual(json.loads((self.root / "actual.json").read_text())["partitions"]["partition_table"]["size"], 8192)
+        for size in (0, -1, "4096", True):
+            with self.native_table(table, table_size=size), self.assertRaisesRegex(ValueError, "Invalid SDK partition-table size"):
+                publication.esp_idf_publication_action(spec)
+        with self.native_table(table, types={"bootloader": 7}), self.assertRaisesRegex(ValueError, "descriptor wire format"):
+            publication.esp_idf_publication_action(spec)
 
     def test_package_rejects_foreign_resolved_table_and_corrupt_table_binary(self):
         app = self.partition_binding("app", partition="factory", model="app.json")

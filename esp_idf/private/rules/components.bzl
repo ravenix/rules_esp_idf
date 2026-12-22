@@ -20,6 +20,7 @@ def _esp_idf_cc_declaration_impl(target, ctx):
             files.append(item.files)
     dependencies = [str(dep.label) for dep in getattr(ctx.rule.attr, "deps", []) if EspIdfDeclarationInfo in dep]
     libraries, flags = [], []
+    link_inputs = list(getattr(ctx.rule.files, "additional_linker_inputs", [])) if supported else []
     if not supported:
         for item in target[CcInfo].linking_context.linker_inputs.to_list():
             if item.linkstamps:
@@ -33,8 +34,9 @@ def _esp_idf_cc_declaration_impl(target, ctx):
                     fail("ESP image requires static CcInfo dependencies: " + key)
                 libraries.append(dict(path = archive.path, alwayslink = library.alwayslink))
                 files.append(depset([archive]))
-            files.append(depset(item.additional_inputs))
-    node = dict(textual_inputs = [file.path for file in own_sources if not esp_idf_is_translation_unit(file)], type = "cc", name = key, deps = dependencies, srcs = [file.path for file in own_sources if esp_idf_is_translation_unit(file)] if supported else [], includes = context.includes.to_list(), quote_includes = context.quote_includes.to_list(), system_includes = context.system_includes.to_list(), hdrs = [file.path for file in context.headers.to_list()], defines = context.defines.to_list(), local_defines = context.local_defines.to_list(), compilation_mode = ctx.var.get("COMPILATION_MODE", "fastbuild"), copts = getattr(ctx.rule.attr, "copts", []) if supported else [], archives = libraries, linkopts = flags + (getattr(ctx.rule.attr, "linkopts", []) if supported else []), alwayslink = getattr(ctx.rule.attr, "alwayslink", False))
+            link_inputs += item.additional_inputs
+    files.append(depset(link_inputs))
+    node = dict(link_inputs = [file.path for file in link_inputs], textual_inputs = [file.path for file in own_sources if not esp_idf_is_translation_unit(file)], type = "cc", name = key, deps = dependencies, srcs = [file.path for file in own_sources if esp_idf_is_translation_unit(file)] if supported else [], includes = context.includes.to_list(), quote_includes = context.quote_includes.to_list(), system_includes = context.system_includes.to_list(), hdrs = [file.path for file in context.headers.to_list()], defines = context.defines.to_list(), local_defines = context.local_defines.to_list(), compilation_mode = ctx.var.get("COMPILATION_MODE", "fastbuild"), copts = getattr(ctx.rule.attr, "copts", []) if supported else [], archives = libraries, linkopts = flags + (getattr(ctx.rule.attr, "linkopts", []) if supported else []), alwayslink = getattr(ctx.rule.attr, "alwayslink", False))
     nodes[key] = node
     return [EspIdfDeclarationInfo(roots = [key], nodes = nodes, files = depset(own_sources, transitive = files), manifests = {}, imports = {})]
 

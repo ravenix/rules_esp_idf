@@ -30,7 +30,12 @@ def esp_idf_compiler_for_target(manifest, chip, triple = None):
         return struct(error = "Expected one SDK compiler backend for chip " + chip + "; candidates: " + str(candidates), name = None)
     return struct(error = None, name = candidates[0])
 
+# Origin: SDK tools/tools_schema.json tool options and platform_overrides.
+# Rationale: Supported parser vocabulary; fail on unknown semantics rather than silently ignore them.
 _ESP_IDF_OPTION_FIELDS = ["install", "export_paths", "export_vars", "version_cmd", "version_regex", "version_regex_replace"]
+
+# Origin: SDK tools/tools_schema.json tool records.
+# Rationale: Closed supported schema fields plus overridable options; SDK supplies all values.
 _ESP_IDF_TOOL_FIELDS = ["name", "description", "info_url", "license", "versions", "supported_targets", "strip_container_dirs", "platform_overrides", "is_executable", "tool_info_file"] + _ESP_IDF_OPTION_FIELDS
 
 def _esp_idf_error(message):
@@ -103,6 +108,9 @@ def esp_idf_resolve_tools(manifest, chip, host = None, versions = {}, compiler =
         if tool.get("is_executable", True) != True or tool.get("tool_info_file"):
             return _esp_idf_error("Unsupported executable metadata for tool: " + name)
         strip = tool.get("strip_container_dirs", 0)
+
+        # Module extraction guard: at most 16 nested archive containers; reject
+        # pathological metadata rather than doing unbounded extraction work.
         if type(strip) != "int" or strip < 0 or strip > 16:
             return _esp_idf_error("Invalid strip_container_dirs: " + name)
         paths = tool.get("export_paths")
@@ -140,6 +148,8 @@ def esp_idf_resolve_tools(manifest, chip, host = None, versions = {}, compiler =
         if type(download) != "dict" or any([key not in ["url", "sha256", "size", "rename_dist"] for key in download]):
             return _esp_idf_error("Invalid download record: " + name)
         digest = download.get("sha256", "")
+
+        # SHA-256 wire encoding is 256 bits / 4 bits per hex digit = 64 digits.
         if type(digest) != "string" or len(digest) != 64 or any([char not in "0123456789abcdefABCDEF" for char in digest.elems()]):
             return _esp_idf_error("Missing or invalid SHA-256: " + name)
         url = download.get("url")

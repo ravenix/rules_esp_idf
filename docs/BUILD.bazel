@@ -82,6 +82,7 @@ bzl_library(
         "//esp_idf/private/rules:image.bzl",
         "//esp_idf/private/rules:imports.bzl",
         "//esp_idf/private/rules:kconfig_conditions.bzl",
+        "//esp_idf/private/rules:linking.bzl",
         "//esp_idf/private/rules:partition_tables.bzl",
         "//esp_idf/private/rules:projects.bzl",
         "//esp_idf/private/rules:providers.bzl",

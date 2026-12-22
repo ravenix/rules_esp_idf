@@ -5,8 +5,11 @@ load(":actions.bzl", "esp_idf_build_action")
 load(":compilation.bzl", "esp_idf_compilation_actions")
 load(":embedded.bzl", "esp_idf_embedded_actions")
 load(":generators.bzl", "esp_idf_generator_actions")
+load(":linking.bzl", "esp_idf_link_actions")
 load(":providers.bzl", "EspIdfCompilationInfo", "EspIdfConfigInfo", "EspIdfImageInfo", "EspIdfPartitionTableInfo")
 
+# Origin: root BUILD.bazel:chip.
+# Rationale: Chip transition setting label; SDK metadata determines supported chips.
 _ESP_IDF_CHIP = str(Label("//:chip"))
 
 def _esp_idf_chip_transition_impl(_settings, attr):
@@ -35,15 +38,23 @@ def _esp_idf_image_impl(ctx):
     objects = ctx.actions.declare_directory(ctx.label.name + "/objects")
     archives = ctx.actions.declare_directory(ctx.label.name + "/archives")
     index = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/archive_index.json")
+    sdk_source_index = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/sdk_source_index.json")
+    source_index = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/source_index.json")
+    link_source_index = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/link_source_index.json")
+    image_recipe = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/image_recipe.json")
     projected_nodes = {key: {field: value for field, value in node.items() if field not in ["kconfigs", "project_kconfigs", "kconfig_inputs"]} for key, node in nodes.items()}
     esp_idf_generator_actions(ctx, config, sources, projected_nodes, roots, generated)
-    esp_idf_build_action(ctx, config, "plan", dict(model = config.model.path, directory = config.directory.path, generated = generated.path, nodes = projected_nodes, roots = roots, output = plan.path, objects = objects.path, archives = archives.path, index = index.path, files = [file.path for file in sources.to_list()], native_files = [file.path for file in depset(transitive = files).to_list()], directories = [file.path for file in sources.to_list() if file.is_directory] + [config.directory.path, generated.path], native_directories = [file.path for file in depset(transitive = files).to_list() if file.is_directory], textual_inputs = config.directory.path + "/textual_inputs.json"), config.files.to_list() + [generated] + sources.to_list(), [plan, index], "EspIdfCompilePlan")
+    sdk_sources = depset(transitive = [config.sdk.files] + [item.files for item in config.imports.values()] + [item.files for item in config.catalogs.values()] + ([config.project.files] if config.project else []))
+    esp_idf_build_action(ctx, config, "source_index", dict(static = True, files = [file.path for file in sdk_sources.to_list()], directories = [file.path for file in sdk_sources.to_list() if file.is_directory], output = sdk_source_index.path), sdk_sources.to_list(), [sdk_source_index], "EspIdfSdkSourceIndex")
+    native_sources = depset(config.cmake_resources.keys(), transitive = files)
+    esp_idf_build_action(ctx, config, "source_index", dict(model = config.model.path, directory = config.directory.path, generated = generated.path, base_index = sdk_source_index.path, output = source_index.path, link_index = link_source_index.path, files = [file.path for file in native_sources.to_list()], native_files = [file.path for file in depset(transitive = files).to_list()], directories = [file.path for file in native_sources.to_list() if file.is_directory] + [config.directory.path, generated.path], native_directories = [file.path for file in depset(transitive = files).to_list() if file.is_directory], textual_inputs = config.directory.path + "/textual_inputs.json"), config.files.to_list() + [generated, sdk_source_index] + native_sources.to_list(), [source_index, link_source_index], "EspIdfSourceIndex")
+    esp_idf_build_action(ctx, config, "plan", dict(model = config.model.path, directory = config.directory.path, generated = generated.path, nodes = projected_nodes, roots = roots, output = plan.path, objects = objects.path, archives = archives.path, index = index.path, source_index = source_index.path, image_recipe = image_recipe.path), [config.model, source_index], [plan, index, image_recipe], "EspIdfCompilePlan")
     esp_idf_compilation_actions(ctx, config, plan, generated, sources, objects, archives)
     elf = ctx.actions.declare_file(ctx.label.name + "/" + name + ".elf")
     mapfile = ctx.actions.declare_file(ctx.label.name + "/" + name + ".map")
-    esp_idf_build_action(ctx, config, "link", dict(model = config.model.path, directory = config.directory.path, archives = archives.path, index = index.path, elf = elf.path, map = mapfile.path), [archives, index] + config.files.to_list() + config.kconfig_inputs + depset(transitive = files).to_list() + config.sdk.files.to_list() + depset(transitive = [item.files for item in config.imports.values()] + [item.files for item in config.catalogs.values()] + ([config.project.files] if config.project else [])).to_list(), [elf, mapfile], "EspIdfLink")
+    esp_idf_link_actions(ctx, config, depset(transitive = files), depset(config.kconfig_inputs + config.cmake_resources.keys(), transitive = [depset([config.directory]), config.sdk.files] + [item.files for item in config.imports.values()] + [item.files for item in config.catalogs.values()] + ([config.project.files] if config.project else [])), index, source_index, link_source_index, archives, elf, mapfile)
     binary = ctx.actions.declare_file(ctx.label.name + "/" + name + ".bin")
-    esp_idf_build_action(ctx, config, "artifact", dict(operation = "image", model = config.model.path, elf = elf.path, output = binary.path), [config.model, elf], [binary], "EspIdfImage")
+    esp_idf_build_action(ctx, config, "artifact", dict(operation = "image", recipe = image_recipe.path, elf = elf.path, output = binary.path), [image_recipe, elf], [binary], "EspIdfImage")
     return [
         DefaultInfo(files = depset([elf, mapfile, binary])),
         config,

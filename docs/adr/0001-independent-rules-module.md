@@ -183,11 +183,13 @@ File handles forward. A canonical model and configuration TreeArtifact remain
 opaque during analysis. Their execution-time contents cannot generate new labels.
 This follows Bazel's [rule/provider model](https://bazel.build/extending/rules).
 
-Analysis declares configure/generate/plan actions and compiler/archive templates.
+Analysis declares configure/generate/index/plan actions and compiler/archive/link templates.
 Configuration shares one completed File API/Ninja snapshot and projects declared
 inventories through CMake scopes. A configuration-owned lexical index passes
 conservative textual dependencies to planning without placing native bodies in
-configure inputs. Planning indexes File paths, reuses context-specific closures and
+configure inputs. An independent SDK-index action caches full SDK/import records.
+A source-index action merges them with native/generated lexical records;
+planning consumes the closed canonical index, reuses context-specific closures and
 emits shared immutable input sets. These are action-local computations and declared
 artifacts, never a persistent workspace or private dependency cache.
 After their input trees exist, actions.map_directory invokes a top-level callback

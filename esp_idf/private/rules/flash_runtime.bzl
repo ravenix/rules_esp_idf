@@ -5,12 +5,22 @@ load("//esp_idf/private/rules:providers.bzl", "EspIdfFlashRuntimeInfo")
 load("//esp_idf/private/rules:request.bzl", "ESP_IDF_ENTRY_TESTONLY", "ESP_IDF_IMAGE_REQUEST", "ESP_IDF_LINK_DEPENDENCIES", "esp_idf_cleared_request")
 load("//esp_idf/toolchains:settings.bzl", "ESP_IDF_C_FLAGS", "ESP_IDF_LIBC", "ESP_IDF_MACHINE_FLAGS")
 
+# Origin: root BUILD.bazel:active_context.
+# Rationale: Internal transition key shared by execution and operator normalization.
 _ESP_IDF_ACTIVE_CONTEXT = str(Label("//:active_context"))
+
+# Origin: rules_python python/config_settings:python_version.
+# Rationale: Canonical label identity follows repository mapping, not a copied version.
 _ESP_IDF_PYTHON_VERSION = str(Label("@rules_python//python/config_settings:python_version"))
+
+# Origin: rules_python python/config_settings:build_python_zip.
+# Rationale: Normalize the rules_python setting in operator-only execution transitions.
 _ESP_IDF_BUILD_PYTHON_ZIP = str(Label("@rules_python//python/config_settings:build_python_zip"))
 
 # Normalize the native Python option used by Bazel and the
 # public rules_python setting used with Starlark Python flag handling.
+# Origin: Bazel native --build_python_zip option.
+# Rationale: Forward compatibility only; modern rules_python owns the regular setting.
 _ESP_IDF_NATIVE_ZIP = ["//command_line_option:build_python_zip"]
 
 # Bazel callback signatures retain parameters even when no inputs are needed.

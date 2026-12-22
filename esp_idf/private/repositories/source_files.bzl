@@ -12,6 +12,9 @@ def esp_idf_source_inventory(root, respect_packages = True):
     """
     pending, files = [(root, [])], []
     excluded = ["BUILD", "BUILD.bazel", "REPO.bazel", "MODULE.bazel", "MODULE.bazel.lock", "WORKSPACE", "WORKSPACE.bazel", ".git", "__pycache__"]
+
+    # Starlark has no while; one million directory visits is an explicit module
+    # work budget, not an inferred SDK size. Never return a truncated inventory.
     for _ in range(1000000):
         if not pending:
             break

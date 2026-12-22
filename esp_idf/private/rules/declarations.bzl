@@ -1,6 +1,6 @@
 """Declaration collection and dependency groups without execution/toolchain loads."""
 
-load(":kconfig_conditions.bzl", "esp_idf_kconfig_program")
+load(":kconfig_conditions.bzl", "ESP_IDF_CONDITION_LIMIT", "esp_idf_kconfig_program")
 load(":providers.bzl", "EspIdfDeclarationInfo", "EspIdfImportInfo")
 
 def esp_idf_merge_declarations(destination, incoming):
@@ -59,8 +59,8 @@ def _esp_idf_dependency_group_impl(ctx):
     size = 0
     for condition in conditions:
         size += len(condition["program"])
-    if size > 4096:
-        fail("A dependency group's Kconfig conditions exceed 4096 instructions")
+    if size > ESP_IDF_CONDITION_LIMIT:
+        fail("A dependency group's Kconfig conditions exceed " + str(ESP_IDF_CONDITION_LIMIT) + " instructions")
     node = dict(type = "dependency_group")
     if conditions:
         node["kconfig_conditions"] = conditions

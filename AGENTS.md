@@ -26,6 +26,7 @@
 - Preserve foreign APIs, SDK/schema names and framework protocol methods.
 - Examples and consumer documentation use only documented public labels/extensions; implementation tests may access private interfaces.
 - Follow explicit-input and selection boundaries in `docs/adr/0001-independent-rules-module.md`; never discover undeclared project inputs or guess missing SDK selections.
+- Every constant must have a traceable source/derivation and rationale; annotate named constants with adjacent `Origin:` / `Rationale:` comments and explain non-obvious inline values. Prefer deterministic SDK/library-derived values only when declared inputs, selection/phase/cache boundaries and proportional cost are preserved. Keep acquisition pins, wire/API identities and module budgets explicit; see `docs/adr/0017-traceable-constants.md`.
 - Prefer Starlark; retain Python for required SDK/runtime adapters and tests. Preserve canonical hashing and serialization.
 - All tests, fixtures and diagnostic probes belong in `tests/` and expose `bazel test` entry points.
 - Preserve physical extraction/configuration boundaries, complete declared tool/source inputs, live Python resolution, stable snapshots, canonical serialization and machine/ABI/libc isolation. Build configuration and CMake interpretation belong to BUILD actions. Preserve per-unit/archive action templates, stable projected recipes and bounded complete input bindings; action expansion creates no target labels.

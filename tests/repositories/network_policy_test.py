@@ -35,8 +35,8 @@ class EspIdfNetworkPolicyTest(unittest.TestCase):
                 path = root / name
                 path.write_text('#!/bin/sh\nexec "$ESP_IDF_TEST_PYTHON" tool_driver.py ' + ("ar" if name.endswith("-ar") else "cc") + ' "$@"\n')
                 path.chmod(0o755)
-            profile = dict(common_components=[], default_closure=[], config_values=dict(ESP_IDF_CONFIG_VALUES), manifests={}, sdk_components={}, components={},
-                           application_settings={lang: dict(options=[], includes=[], defines=[]) for lang in ("C", "CXX")})
+            profile = dict(common_components=[], default_closure=[], config_values=dict(ESP_IDF_CONFIG_VALUES), manifests={}, sdk_components={}, components={}, image=dict(arguments=[]),
+                           application_settings={lang: dict(options=["-include", "$GEN/config/sdkconfig.h"], includes=[], defines=[]) for lang in ("C", "CXX")})
             model = dict(profiles={"build": profile}, components={}, profile_contexts={"build": "context"},
                          machine=dict(contexts={"context": "machine"}, toolchains={"machine": dict(target_flags=[], c_flags=[])}))
             (root / "fixture_model.json").write_text(json.dumps(model))
@@ -49,7 +49,7 @@ class EspIdfNetworkPolicyTest(unittest.TestCase):
                 self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
                 mnemonics = {record["mnemonic"] for record in esp_idf_execution_records(log)
                              if not esp_idf_cached_spawn(record) and record.get("mnemonic", "").startswith("EspIdf")}
-                expected = {"EspIdfConfigure", "EspIdfGeneratorPlan", "EspIdfGenerateSources", "EspIdfCompilePlan", "EspIdfCompile", "EspIdfArchive", "EspIdfLink", "EspIdfImage"}
+                expected = {"EspIdfConfigure", "EspIdfGeneratorPlan", "EspIdfGenerateSources", "EspIdfSdkSourceIndex", "EspIdfSourceIndex", "EspIdfCompilePlan", "EspIdfCompile", "EspIdfArchive", "EspIdfLinkPlan", "EspIdfLink", "EspIdfLinkOutputs", "EspIdfImage"}
                 self.assertEqual(mnemonics, expected)
                 # Removing just one action's restriction proves its probe
                 # actually reaches the listener; each action gets its own control.

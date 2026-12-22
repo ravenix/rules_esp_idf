@@ -4,6 +4,8 @@ MODULE consumers pass the direct :sdk anchor. Repository mapping is resolved by
 Label before deriving the fixed metadata file; no BUILD target is evaluated.
 """
 
+# Origin: sdk_metadata.bzl writer and esp_idf_read_sdk_metadata reader.
+# Rationale: Internal descriptor path shared by extraction/facade; no SDK content discovery.
 ESP_IDF_SDK_METADATA_FILE = "_metadata/sdk.json"
 
 def esp_idf_sdk_metadata_label(sdk):

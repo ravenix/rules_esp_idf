@@ -9,6 +9,47 @@ from tests.support.paths import esp_idf_module_root
 
 
 class EspIdfStructureTest(unittest.TestCase):
+    def test_named_constants_explain_origin_and_static_rationale(self):
+        root = esp_idf_module_root()
+        for directory in (root / "esp_idf", root / "tests"):
+            for path in sorted(directory.rglob("*")):
+                if path.suffix not in (".py", ".bzl"):
+                    continue
+                # rules_python creates foreign launcher modules beside runfiles.
+                # Only this repository's sources own the annotation convention.
+                if any(part.endswith((".venv", ".runfiles")) for part in path.relative_to(root).parts):
+                    continue
+                if path.name.startswith("_") and path.name.endswith("_stage2_bootstrap.py"):
+                    continue
+                source = path.read_text()
+                lines = source.splitlines()
+                for node in ast.walk(ast.parse(source)):
+                    if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                        continue
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    names = [name.id for target in targets for name in ast.walk(target)
+                             if isinstance(name, ast.Name) and name.id.isupper()]
+                    if not names:
+                        continue
+                    block, position = [], node.lineno - 2
+                    while position >= 0 and lines[position].lstrip().startswith("#"):
+                        block.append(lines[position].strip())
+                        position -= 1
+                    for marker in ("# Origin: ", "# Rationale: "):
+                        self.assertTrue(any(line.startswith(marker) and line[len(marker):].strip() for line in block),
+                                        (str(path.relative_to(root)), names, marker))
+
+    def test_kconfig_work_budget_matches_analysis_and_runtime(self):
+        from esp_idf.private.runtime.kconfig_conditions import ESP_IDF_CONDITION_LIMIT
+
+        source = (esp_idf_module_root() / "esp_idf/private/rules/kconfig_conditions.bzl").read_text()
+        declared = next(ast.literal_eval(node.value) for node in ast.parse(source).body
+                        if isinstance(node, ast.Assign) and any(
+                            isinstance(target, ast.Name) and target.id == "ESP_IDF_CONDITION_LIMIT"
+                            for target in node.targets))
+        self.assertEqual(declared, ESP_IDF_CONDITION_LIMIT)
+        self.assertGreater(declared, 0)
+
     def test_python_test_matrix_reuses_declared_interpreters_and_explicit_default(self):
         root = esp_idf_module_root()
         module = ast.parse((root / "MODULE.bazel").read_text())

@@ -57,7 +57,7 @@ def _esp_idf_binding_impl(ctx):
     build = ctx.read("BUILD.bazel")
     build = "load(" + repr(str(Label("//esp_idf/private/rules:toolsets.bzl"))) + ', "esp_idf_toolset")\n' + build
     if "cmake" in labels:
-        build += "esp_idf_toolset(name=\"tools\", compiler=" + repr(labels["compiler"]) + ", cmake=" + repr(labels["cmake"]) + ", ninja=" + repr(labels["ninja"]) + ", files=" + repr([str(label).rsplit(":", 1)[0] + ":all_files" for label in roots.values()]) + ", roots=" + repr({str(label): name for name, label in roots.items()}) + ", export_vars=" + repr(json.encode({name: tool["export_vars"] for name, tool in request["tools"].items()})) + ", host=" + repr(host.name) + ", contract=" + repr(json.encode(contract)) + ")\n"
+        build += "esp_idf_toolset(name=\"tools\", compiler=" + repr(labels["compiler"]) + ", cmake=" + repr(labels["cmake"]) + ", ninja=" + repr(labels["ninja"]) + ", files=" + repr([str(label).rsplit(":", 1)[0] + ":all_files" for label in roots.values()]) + ", compiler_files=" + repr([str(label).rsplit(":", 1)[0] + ":all_files" for name, label in roots.items() if name not in ["cmake", "ninja"]]) + ", roots=" + repr({str(label): name for name, label in roots.items()}) + ", export_vars=" + repr(json.encode({name: tool["export_vars"] for name, tool in request["tools"].items()})) + ", host=" + repr(host.name) + ", contract=" + repr(json.encode(contract)) + ")\n"
     ctx.file("BUILD.bazel", build)
     return ctx.repo_metadata(reproducible = True)
 

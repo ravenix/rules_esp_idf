@@ -17,6 +17,7 @@ from esp_idf.private.importer.source_inputs import (
     EspIdfTextualInputs,
 )
 from esp_idf.private.runtime.compilation import EspIdfCompilePlan
+from esp_idf.private.runtime.source_index import esp_idf_source_index_action
 
 
 @contextlib.contextmanager
@@ -37,6 +38,147 @@ def _esp_idf_workspace(contents):
 
 
 class EspIdfSourceInputsTest(unittest.TestCase):
+    def test_link_projection_keeps_arbitrary_script_inputs_and_opaque_fallbacks(self):
+        from esp_idf.private.runtime.linking import esp_idf_link_inputs
+
+        contents = {
+            "sdk/root.ld": 'INCLUDE payload.c\n#include "../native/values.h"\n',
+            "native/payload.c": "SECTIONS {}\n",
+            "native/values.h": "#define VALUE 1\n",
+            "native/unused.c": "int unused;\n",
+            "native/extra.bin": b"\0opaque",
+            "native/libm.a": b"\x7fELF native library",
+        }
+        with _esp_idf_workspace(contents):
+            parser = EspIdfTextualInputs()
+            sources = dict(files=list(contents), lto_files=[], native_files=[path for path in contents if path.startswith("native/")],
+                           textual={path: parser.directives(path) for path in contents})
+            ld_sources = dict(references={path: parser.records[path][3] for path in contents})
+            profile = dict(link=["sdk/root.ld"], linker={}, fragments=[], ldgen_libraries=[])
+            roots = {"$GEN": "config"}
+            index = dict(linkopts=["-lm"], link_inputs=["native/extra.bin"], archives={})
+            selected = esp_idf_link_inputs(profile, index, sources, ld_sources, roots)
+            self.assertEqual(selected, {"native/payload.c", "native/values.h", "native/extra.bin", "native/libm.a"})
+            self.assertEqual(esp_idf_link_inputs(profile, dict(index, opaque_link_inputs=True), sources, ld_sources, roots), set(sources["native_files"]))
+            self.assertEqual(esp_idf_link_inputs(profile, index, dict(sources, lto_files=["native/libm.a"]), ld_sources, roots), set(sources["native_files"]))
+            for opaque in (["@flags.rsp"], ["-Wl,-T,custom.data"], ["-fplugin=extra.bin"]):
+                self.assertEqual(esp_idf_link_inputs(profile, dict(index, linkopts=opaque), sources, ld_sources, roots), set(sources["native_files"]))
+            ld_sources["references"]["sdk/root.ld"] = (["missing.file"], False)
+            self.assertEqual(esp_idf_link_inputs(profile, index, sources, ld_sources, roots), set(sources["native_files"]))
+            ld_sources["references"]["sdk/root.ld"] = ([], True)
+            self.assertEqual(esp_idf_link_inputs(profile, index, sources, ld_sources, roots), set(sources["native_files"]))
+
+    def test_sdk_index_merges_without_original_sdk_inputs(self):
+        contents = {"sdk/api.h": '#include "detail.inc"\n', "sdk/detail.inc": "#define API 1\n",
+                    "sdk/script.data": "INCLUDE payload.any\n", "sdk/payload.any": "payload\n",
+                    "src/unit.c": '#include "../sdk/api.h"\nint unit = 1;\n',
+                    "config/textual_inputs.json": "{}", "generated/config/sdkconfig.h": "#define CONFIG_VALUE 1\n"}
+        with _esp_idf_workspace(contents):
+            Path("model.json").write_text(json.dumps({"execution_roots": {"$IDF": "sdk"}}))
+            esp_idf_source_index_action(dict(static=True, files=["sdk"], directories=["sdk"], output="sdk.json"))
+            for path in Path("sdk").iterdir():
+                path.unlink()
+            spec = dict(model="model.json", directory="config", generated="generated", base_index="sdk.json",
+                        files=["src/unit.c"], native_files=["src/unit.c"], native_directories=[],
+                        directories=["config", "generated"], textual_inputs="config/textual_inputs.json",
+                        output="index.json", link_index="link.json")
+            esp_idf_source_index_action(spec)
+            first = Path("index.json").read_bytes()
+            self.assertEqual(json.loads(first)["textual"]["sdk/api.h"], [["detail.inc"], False])
+            self.assertEqual(json.loads(Path("link.json").read_text())["references"]["sdk/script.data"], [["payload.any"], False])
+            Path("src/unit.c").write_text(contents["src/unit.c"].replace("unit = 1", "unit = 2"))
+            esp_idf_source_index_action(spec)
+            self.assertEqual(Path("index.json").read_bytes(), first)
+            base = json.loads(Path("sdk.json").read_text())
+            del base["textual"]["sdk/api.h"]
+            Path("sdk.json").write_text(json.dumps(base))
+            with self.assertRaisesRegex(ValueError, "complete textual records"):
+                esp_idf_source_index_action(spec)
+
+    def test_projected_index_preserves_membership_and_changes_only_with_directives(self):
+        contents = {
+            "src/a.c": '#include "../headers/api.h"\nint a = 1;\n',
+            "headers/api.h": '#include "../data/value.inc"\n',
+            "data/value.inc": "#define VALUE 1\n",
+            "native_tree/detail.bin": b"\x00payload",
+            "native_tree/lto.a": b"\0.gnu.lto_.opts",
+            "native_tree/lto_notice.txt": "GNU .gnu.lto_ documentation\n",
+            "generated/config/sdkconfig.h": "#define CONFIG_VALUE 1\n",
+            "config/textual_inputs.json": "{}",
+        }
+        with _esp_idf_workspace(contents):
+            Path("native_tree/empty").mkdir()
+            Path("model.json").write_text(json.dumps({"execution_roots": {"$IDF": "sdk", "$GEN": "config"}}))
+            spec = dict(model="model.json", directory="config", generated="generated", output="index.json",
+                        files=["src/a.c", "headers/api.h", "data/value.inc", "native_tree"],
+                        native_files=["src/a.c", "headers/api.h", "data/value.inc", "native_tree"],
+                        directories=["native_tree", "config", "generated"], native_directories=["native_tree"],
+                        textual_inputs="config/textual_inputs.json")
+            esp_idf_source_index_action(spec)
+            original = Path("index.json").read_bytes()
+            Path("src/a.c").write_text(contents["src/a.c"].replace("a = 1", "a = 2"))
+            Path("data/value.inc").write_text("#define VALUE 2\n")
+            esp_idf_source_index_action(spec)
+            self.assertEqual(Path("index.json").read_bytes(), original)
+            planner_spec = dict(source_index="index.json", output="plan", directory="config", generated="generated", nodes={"app": dict(srcs=["src/a.c"])})
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("planner read a source body")):
+                plan = EspIdfCompilePlan(planner_spec, {"components": {}}, {"$IDF": "sdk", "$GEN": "generated"})
+                inputs = plan.inputs("src/a.c", [], [], [])
+                self.assertIn("headers/api.h", inputs)
+                self.assertIn("data/value.inc", inputs)
+                plan.inputs("src/a.c", [], [], ["native_tree/empty"])
+                self.assertEqual(plan.textual.reads, 0)
+            Path("src/a.c").write_text('#include "../native_tree/detail.bin"\n')
+            esp_idf_source_index_action(spec)
+            self.assertNotEqual(Path("index.json").read_bytes(), original)
+            Path("native_tree/new.inc").write_text("new member")
+            esp_idf_source_index_action(spec)
+            index = json.loads(Path("index.json").read_text())
+            self.assertIn("native_tree/new.inc", index["native_files"])
+            self.assertEqual(index["lto_files"], ["native_tree/lto.a", "native_tree/lto_notice.txt"])
+            self.assertEqual(index["link_lto_files"], ["native_tree/lto.a"])
+            self.assertNotIn("config/textual_inputs.json", index["files"])
+            del index["textual"]["src/a.c"]
+            Path("index.json").write_text(json.dumps(index))
+            with self.assertRaisesRegex(ValueError, "records differ"):
+                EspIdfCompilePlan(planner_spec, {"components": {}}, {})
+
+    def test_opaque_compiler_modes_keep_native_link_bindings(self):
+        contents = {"unit.c": "int unit;\n", "flags.rsp": "-flto\n", "custom.specs": "*cc1:\n-flto\n"}
+        with _esp_idf_workspace(contents):
+            Path("config").mkdir()
+            Path("generated").mkdir()
+            for i, options in enumerate(([], ["-flto"], ["@flags.rsp"], ["-specs=custom.specs"], ["-fplugin=custom.so"])):
+                plan = EspIdfCompilePlan(dict(output="plan_" + str(i), directory="config", generated="generated", files=list(contents),
+                    nodes={"app": dict(srcs=["unit.c"])}, objects="objects", compiler="gcc", tool_environment={}),
+                    {"components": {}}, {"$IDF": "sdk", "$GEN": "generated"})
+                plan.unit("unit.c", options, [], [], "unit")
+                self.assertEqual(plan.opaque_link_inputs, bool(options))
+
+    def test_factored_bindings_preserve_file_unions_without_duplicate_markers(self):
+        contents = {f"src/{i}/unit.c": '#include "shared.h"\n' for i in range(12)}
+        contents.update({f"include/header_{i}.h": "" for i in range(20)})
+        contents["include/shared.h"] = '#include "header_0.h"\n'
+        with _esp_idf_workspace(contents):
+            Path("config").mkdir(); Path("generated").mkdir()
+            spec = dict(output="plan", directory="config", generated="generated", files=list(contents),
+                        nodes={"app": dict(srcs=[name for name in contents if name.endswith(".c")])},
+                        compiler="target-gcc", tool_environment={}, objects="objects")
+            plan = EspIdfCompilePlan(spec, {"components": {}}, {"$IDF": "sdk", "$GEN": "generated"})
+            expected = {}
+            for source in spec["nodes"]["app"]["srcs"]:
+                key = hashlib.sha256(source.encode()).hexdigest()
+                expected[key] = set(plan.inputs(source, ["include"], [], [])) | {source}
+                plan.unit(source, [], ["include"], [], source)
+            plan.finish()
+            groups = {path.name: {str(file.relative_to(path)) for file in path.rglob("*") if file.is_file()}
+                      for path in Path("plan/inputs").iterdir()}
+            for unit, files in expected.items():
+                actual = set().union(*(groups[binding.name] for binding in (Path("plan/bindings") / unit).iterdir()))
+                source = next(file for file in files if file.endswith(".c"))
+                self.assertEqual(actual | {source}, files)
+            self.assertEqual(sum(map(len, groups.values())), len(set().union(*groups.values())))
+
     @unittest.skipIf(
         os.name == "nt", "Symlink creation requires an explicit Windows capability"
     )
@@ -127,7 +269,7 @@ class EspIdfSourceInputsTest(unittest.TestCase):
             snapshot = declared.textual_snapshot()
             self.assertEqual(
                 snapshot["$IDF/inc/shared.h"],
-                [["../textual/value.c"], ["../textual/value.c"], False],
+                [["../textual/value.c"], ["../textual/value.c"], False, ([], False), 0],
             )
 
     @unittest.skipIf(

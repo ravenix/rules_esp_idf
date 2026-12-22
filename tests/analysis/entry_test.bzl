@@ -58,7 +58,12 @@ def _esp_idf_image_actions_test_impl(ctx):
     target = analysistest.target_under_test(env)
     actions = analysistest.target_actions(env)
     asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfCompilePlan"]))
-    asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfLink"]))
+    asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfSourceIndex"]))
+    sdk_indexes = [action for action in actions if action.mnemonic == "EspIdfSdkSourceIndex"]
+    asserts.equals(env, 1, len(sdk_indexes))
+    asserts.false(env, "model.json" in [file.basename for file in sdk_indexes[0].inputs.to_list()])
+    asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfLinkPlan"]))
+    asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfLinkOutputs"]))
     asserts.equals(env, 1, len([action for action in actions if action.mnemonic == "EspIdfGeneratorPlan"]))
     asserts.true(env, EspIdfImageInfo in target)
     asserts.true(env, EspIdfConfigInfo in target)
@@ -240,8 +245,14 @@ def _esp_idf_native_resources_test_impl(ctx):
         asserts.true(env, "native.c" in inputs or "idf_component.yml" in inputs)
         asserts.false(env, "model.json" in inputs)
         asserts.false(env, "CMakeLists.txt" in inputs)
-    link = [action for action in actions if action.mnemonic == "EspIdfLink"][0]
-    asserts.true(env, "CMakeLists.txt" in [file.basename for file in link.inputs.to_list()])
+
+    # Expanded link children are absent from this analysis API. Verify the
+    # explicit fragment enters indexing, and planning consumes metadata only;
+    # executed template tests assert the final linker File binding.
+    source_index = [action for action in actions if action.mnemonic == "EspIdfSourceIndex"][0]
+    asserts.true(env, "CMakeLists.txt" in [file.basename for file in source_index.inputs.to_list()])
+    link_plan = [action for action in actions if action.mnemonic == "EspIdfLinkPlan"][0]
+    asserts.false(env, "CMakeLists.txt" in [file.basename for file in link_plan.inputs.to_list()])
     return analysistest.end(env)
 
 esp_idf_native_resources_test = analysistest.make(_esp_idf_native_resources_test_impl)

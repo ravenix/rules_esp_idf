@@ -11,13 +11,14 @@ def _esp_idf_toolset_impl(ctx):
             if key in environment or key in ["PATH", "HOME", "PYTHONPATH", "PYTHON", "IDF_PATH", "IDF_TARGET", "IDF_TOOLS_PATH", "SOURCE_DATE_EPOCH"]:
                 fail("Conflicting SDK tool environment: " + key)
             environment[key] = value.replace("${TOOL_PATH}", roots[name])
-    return [EspIdfToolsetInfo(compiler = ctx.file.compiler, cmake = ctx.file.cmake, ninja = ctx.file.ninja, files = depset(ctx.files.files), environment = environment, host = ctx.attr.host, contract = json.decode(ctx.attr.contract))]
+    return [EspIdfToolsetInfo(compiler = ctx.file.compiler, cmake = ctx.file.cmake, ninja = ctx.file.ninja, files = depset(ctx.files.files), compiler_files = depset(ctx.files.compiler_files) if ctx.attr.compiler_files else depset(ctx.files.files), environment = environment, host = ctx.attr.host, contract = json.decode(ctx.attr.contract))]
 
 esp_idf_toolset = rule(implementation = _esp_idf_toolset_impl, attrs = {
     "compiler": attr.label(mandatory = True, allow_single_file = True, cfg = "exec"),
     "cmake": attr.label(mandatory = True, allow_single_file = True, cfg = "exec"),
     "ninja": attr.label(mandatory = True, allow_single_file = True, cfg = "exec"),
     "files": attr.label_list(allow_files = True, cfg = "exec"),
+    "compiler_files": attr.label_list(allow_files = True, cfg = "exec"),
     "roots": attr.label_keyed_string_dict(allow_files = True, cfg = "exec"),
     "export_vars": attr.string(default = "{}"),
     "host": attr.string(mandatory = True),

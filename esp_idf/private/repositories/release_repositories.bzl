@@ -45,6 +45,8 @@ def _esp_idf_sdk_impl(ctx):
     _esp_idf_write_release(ctx, parsed.tag, origin = "catalog", url = ctx.attr.url, integrity = ctx.attr.integrity)
     return ctx.repo_metadata(reproducible = True)
 
+# Origin: release_repositories.bzl extraction/descriptor rules.
+# Rationale: Shared declared provenance fields; no moving selection in physical extraction.
 _ESP_IDF_COMMON_ATTRS = {
     "constraints": attr.label(mandatory = True, allow_single_file = True, doc = "Matching SDK Python constraints or semantic target constraints."),
 }

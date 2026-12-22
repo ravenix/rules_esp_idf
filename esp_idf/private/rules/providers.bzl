@@ -6,7 +6,7 @@ EspIdfPackageInfo = provider("Explicit flash package without operator inputs.", 
 
 EspIdfFlashRuntimeInfo = provider("Local operator executable and its complete SDK Python snapshot.", fields = {"executable": "Executable belonging to this SDK contract.", "runfiles": "Runfiles belonging to this SDK contract.", "release": "Release belonging to this SDK contract.", "python_metadata": "Python metadata belonging to this SDK contract.", "host": "Host belonging to this SDK contract.", "python_version": "Python version belonging to this SDK contract.", "lock_runfile": "Lock runfile belonging to this SDK contract.", "environment": "Environment belonging to this SDK contract.", "inherited_environment": "Inherited environment belonging to this SDK contract.", "bootstrap": "Bootstrap belonging to this SDK contract."})
 
-EspIdfToolsetInfo = provider("Execution tools selected from SDK metadata.", fields = ["compiler", "cmake", "ninja", "files", "environment", "host", "contract"])
+EspIdfToolsetInfo = provider("Execution tools selected from SDK metadata.", fields = ["compiler", "cmake", "ninja", "files", "compiler_files", "environment", "host", "contract"])
 EspIdfSdkSourceInfo = provider("Chip-independent SDK source identity, independent of execution platforms.", fields = ["root", "files", "release", "identity"])
 EspIdfImportInfo = provider("Explicit CMake component source declaration.", fields = ["name", "identity", "root", "files"])
 EspIdfDeclarationInfo = provider("Native BUILD component graph, interpreted after configuration.", fields = ["roots", "nodes", "files", "manifests", "imports"])

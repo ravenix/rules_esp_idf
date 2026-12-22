@@ -45,5 +45,10 @@ def esp_idf_python_versions(content):
         versions[name] = version
     return versions
 
+# Origin: ADR 0005 source-wheel isolation for esptool and future.
+# Rationale: Reviewed exceptions needing source-wheel treatment, not inferred from index availability.
 ESP_IDF_PYTHON_SOURCE_PACKAGES = ["esptool", "future"]
+
+# Origin: python_snapshot.bzl group files and ADR 0005.
+# Rationale: Group schema combines binary/backend roles with the explicit source exceptions.
 ESP_IDF_PYTHON_GROUPS = ["binary", "backend"] + ESP_IDF_PYTHON_SOURCE_PACKAGES

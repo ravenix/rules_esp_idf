@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 import subprocess
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
 
 

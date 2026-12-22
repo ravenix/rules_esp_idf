@@ -1,3 +1,8 @@
 menu "Fixture"
 rsource "../../kconfig_support/Kconfig.feature"
 endmenu
+
+# Deliberately unused by source, generators and linker configuration.
+config ESP_IDF_CACHE_UNUSED
+    bool
+    default y

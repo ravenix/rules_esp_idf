@@ -10,6 +10,8 @@ import subprocess
 
 from tests.support.multi_chip_check import ESP_IDF_MODULE, esp_idf_prepare
 
+# Origin: tests/support/execution_check.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_PLATFORMS = {
     "linux-amd64": ("linux", "x86_64"),
     "linux-arm64": ("linux", "aarch64"),

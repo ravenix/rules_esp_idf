@@ -1,6 +1,11 @@
 """Command selection settings are cleared at package and runtime boundaries."""
 
+# Origin: tools/BUILD.bazel:package.
+# Rationale: Public operator setting label; must never enter image action inputs.
 ESP_IDF_COMMAND_PACKAGE = str(Label("//tools:package"))
+
+# Origin: tools/BUILD.bazel:port.
+# Rationale: Public operator setting label; device values remain local to flashing.
 ESP_IDF_COMMAND_PORT = str(Label("//tools:port"))
 
 def esp_idf_cleared_command_selection():

@@ -57,7 +57,8 @@ def esp_idf_install(request):
                     or ".." in path.parts
                     or "\\" in item.filename
                     or ":" in path.parts[0]
-                    or stat.S_ISLNK(item.external_attr >> 16)
+                    # ZIP stores Unix mode/type in external_attr's upper 16 bits.
+                or stat.S_ISLNK(item.external_attr >> 16)
                 ):
                     raise ValueError("Unsafe wheel member: " + item.filename)
         # Package entry-point wrappers are retained as data. SDK commands use the

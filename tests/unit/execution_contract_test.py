@@ -491,12 +491,18 @@ class EspIdfPythonTemplateTest(unittest.TestCase):
         executable = object()
         tools = {"python": executable, "runtime": object(), "distribution": object()}
         prefix = ["snapshot with spaces/lock.txt", "3.12"]
-        namespace = dict(json=SimpleNamespace(decode=json.loads), fail=esp_idf_fail,
+        namespace = dict(json=SimpleNamespace(decode=json.loads), fail=esp_idf_fail, struct=SimpleNamespace,
                          depset=lambda direct=(), transitive=(): files(list(direct) + [item for group in transitive for item in group.to_list()]))
-        for name in ["_esp_idf_relative", "_esp_idf_file", "_esp_idf_source_display"]:
+        for name in ["_esp_idf_relative", "_esp_idf_file", "_esp_idf_source_display", "_esp_idf_compile_inventory"]:
             namespace[name] = esp_idf_function("esp_idf/private/rules/compilation.bzl", name, namespace)
         source = file("source/unit.cpp")
         unit = file("objects/objects/id/unit.o")
+        unused_header = file("source/unused.h")
+        inventory = namespace["_esp_idf_compile_inventory"](
+            {"plan": SimpleNamespace(directory=file("plan"), children=[file("plan/sources/id/source/unit.cpp")]),
+             "configuration": SimpleNamespace(directory=file("config"), children=[])},
+            {"sources": files([source, unused_header])}, "//app:image")
+        self.assertEqual(inventory.displays, {source.path: "//app:image"})
         cases = [
             ("compilation", "_esp_idf_compile_expansion", "esp_idf_build_unit",
              ["compile/id/unit.cpp.json", "sources/id/source/unit.cpp", "inputs/set/source/unit.cpp", "bindings/id/set"],

@@ -25,6 +25,17 @@ internal methods use one leading underscore. A class already supplies its namesp
 (`build_profile()` versus `profile`). Preserve foreign SDK/schema identifiers,
 protocol methods, serialized operations and public Starlark/CMake names.
 
+Every constant, including inline limits and protocol values, needs a traceable
+origin and a reason to remain static. Named constants have adjacent `Origin:` and
+`Rationale:` comments. Prefer deterministic derivation from already declared SDK
+metadata or established format libraries when it reduces maintenance at a
+reasonable cost. Preserve selection, phase/cache boundaries, canonical output
+and complete reads; do not discover inputs or run probes on each compiler action.
+Keep reviewed acquisition hashes, wire schemas, API labels and explicit module
+budgets static with their source/policy and update rule. See
+[ADR 0017](docs/adr/0017-traceable-constants.md). The structure suite checks named
+constant annotations; semantic correctness still requires review and contract tests.
+
 Starlark owns declarations, providers, transitions and action registration. Python
 adapts CMake/Kconfig and SDK execution protocols. Sessions own cohesive operation
 state; small domain methods perform ordered phases. Explicit serializers preserve
@@ -49,7 +60,8 @@ remote transport, live Python refresh and networked test harnesses separate.
 Preserve complete source inventories/tool/runtime inputs, independent SDK
 snapshots, physical compiler provenance, worker/runtime agreement, canonical
 serialization, relocatable models/indexes and operator isolation. Source bodies
-excluded from configure still enter planning and the appropriate compiler actions.
+excluded from configure enter canonical source indexing and the appropriate
+compiler actions. Planning consumes the closed index.
 Plan entries expose input membership without reading JSON in Starlark callbacks.
 Each unit/archive is cached separately; stable recipes must preserve unrelated
 object identities. Distinct image owners do not automatically share objects.

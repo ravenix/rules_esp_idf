@@ -2,6 +2,8 @@
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
 
+# Origin: Supported GCC C/C++/assembler suffixes and component rule API.
+# Rationale: Classify declared translation units only; headers/textual inputs retain arbitrary suffixes.
 _ESP_IDF_TRANSLATION_EXTENSIONS = ["c", "cc", "cpp", "cxx", "s", "S"]
 
 def esp_idf_cmake_resources(label, targets, project = None):

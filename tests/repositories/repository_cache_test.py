@@ -10,6 +10,8 @@ import unittest
 from tests.support.paths import esp_idf_bazel, esp_idf_module_root
 from tests.support.execution_cache import esp_idf_execution_records
 
+# Origin: tests/repositories/repository_cache_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_FIXTURE = '''load("@rules_esp_idf//esp_idf:providers.bzl", "EspIdfSdkSourceInfo", "EspIdfToolsetInfo", "EspIdfConfigInfo")
 load("@rules_esp_idf//esp_idf/toolchains:python_tool.bzl", "EspIdfPythonActionInfo")
 def _esp_idf_sdk_impl(ctx):
@@ -23,6 +25,8 @@ def _esp_idf_runtime_impl(ctx):
 esp_idf_fixture_runtime=rule(implementation=_esp_idf_runtime_impl,attrs={"sdk":attr.label(default=":sdk"),"tool":attr.label(cfg="exec",providers=[EspIdfPythonActionInfo])})
 '''
 
+# Origin: tests/repositories/repository_cache_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_RUNNER = '''import json, pathlib, sys
 assert sys.argv[-2] == "esp_idf_build_configure"
 spec=json.loads(pathlib.Path(sys.argv[-1]).read_text())

@@ -2,6 +2,8 @@
 
 # SDK downloads/version recommendations remain exclusively in tools.json.
 # This table only adapts upstream platform identifiers to Bazel and OS APIs.
+# Origin: SDK idf_tools.py platform IDs, Bazel platforms and OS target triples.
+# Rationale: Cross-system name adapter; SDK tools.json supplies downloads and versions.
 _ESP_IDF_HOSTS = {
     "linux-amd64": ("linux", "x86_64", "x86_64-linux-gnu"),
     "linux-i686": ("linux", "x86_32", "i686-linux-gnu"),
@@ -15,6 +17,8 @@ _ESP_IDF_HOSTS = {
     "win-arm64": ("windows", "aarch64", "aarch64-w64-mingw32"),
 }
 
+# Origin: Bazel repository_os/JVM architecture aliases.
+# Rationale: Identify ambiguous ARM32 reports; require explicit floating-point ABI selection.
 _ESP_IDF_ARM32_ARCHES = ["arm", "arm32", "armv6l", "armv7l", "armv8l", "aarch32", "armhf", "armel"]
 
 def esp_idf_host_names():
@@ -65,6 +69,9 @@ def esp_idf_host_platform(name):
     if os == "linux" and wheel_platform:
         # Match the declared maximum glibc requirement, including compatible PEP
         # 600 tags and legacy aliases. The SDK host table contains no wheel names.
+        # PEP 513: manylinux1 x86_64 has glibc 2.5; PEP 599 introduces
+        # aarch64 at manylinux2014/glibc 2.17. 2.28 is our declared worker floor,
+        # not host probing; PEP 600 defines compatibility with earlier minors.
         oldest = 5 if cpu == "x86_64" else 17
         wheel_platforms = ["manylinux_2_" + str(minor) + "_" + arch for minor in range(28, oldest - 1, -1)]
         wheel_platforms.append("manylinux2014_" + arch)

@@ -8,6 +8,8 @@ import subprocess
 from tests.support.paths import esp_idf_module_root, esp_idf_bazel
 from tests.support.cache_graph import EspIdfGraph
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
 def esp_idf_prepare(root):
 

@@ -283,6 +283,7 @@ class EspIdfProducerTest(unittest.TestCase):
         session = EspIdfPlanningSession({})
         session.roots = {"$GEN": str(self.build)}
         session.generated = self.build
+        session.plan = SimpleNamespace(files={str(output)})
         session.profile = dict(native_producers={"$GEN/bundle.S": dict(outputs=["$GEN/bundle.S"], dependencies=["$GEN/bundle.bin"])})
         session.compile = Mock()
         session.sdk_source("$GEN/bundle.S", "component", dict(inputs=[]), dict(options=[], includes=[], defines=[]))

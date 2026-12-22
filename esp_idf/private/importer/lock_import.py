@@ -315,6 +315,9 @@ class EspIdfImportSession:
         self.cmd += [
             "-DCMAKE_COMPILER_IS_GNUCC=TRUE",
             "-DCMAKE_COMPILER_IS_GNUCXX=TRUE",
+            # Metadata harness baseline (GNU17/C++17), not a claim about a new
+            # compiler default. SDK CMake supplies actual selected -std options,
+            # captured from the File API; no CMake target execution is permitted.
             "-DCMAKE_C_STANDARD_COMPUTED_DEFAULT=17",
             "-DCMAKE_CXX_STANDARD_COMPUTED_DEFAULT=17",
             "-DCMAKE_C_EXTENSIONS_COMPUTED_DEFAULT=ON",
@@ -334,6 +337,8 @@ class EspIdfImportSession:
     def configure_profile(self, name):
         self.log = self.build / "configure.log"
         seen_configurations = set()
+        # Module convergence budget: at most eight CMake requirement rounds;
+        # repeated signatures fail separately instead of accepting stale metadata.
         for attempt in range(8):
             with self.log.open("w") as output:
                 result = self.diagnostics.call(
@@ -367,6 +372,7 @@ class EspIdfImportSession:
                 f"CMake configuration failed (exit {result.returncode}); see {self.log}\n"
                 + "\n\n".join(errors)
                 + "\n"
+                # Bound error output to its final 1000 characters.
                 + self.diagnostics[-1000:]
             )
 

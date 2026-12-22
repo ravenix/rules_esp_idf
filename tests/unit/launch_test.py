@@ -13,6 +13,8 @@ from unittest.mock import patch
 
 from esp_idf.private.runtime import compilation, entry, launch
 
+# Origin: Explicit optional --compiler= test argument.
+# Rationale: Real compiler tests run only with a caller-selected declared executable.
 ESP_IDF_COMPILER = next(
     (
         value.split("=", 1)[1]

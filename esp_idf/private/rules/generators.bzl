@@ -2,6 +2,7 @@
 
 load("//esp_idf/toolchains:execution.bzl", "ESP_IDF_EXECUTION_TYPE")
 load(":actions.bzl", "esp_idf_build_action")
+load(":embedded.bzl", "esp_idf_configuration_declarations")
 load(":execution_policy.bzl", "ESP_IDF_IMAGE_EXECUTION_REQUIREMENTS")
 
 def _esp_idf_generator_expansion(template_ctx, *, input_directories, output_directories, tools, additional_inputs, additional_params):
@@ -44,8 +45,12 @@ def esp_idf_generator_actions(ctx, configuration, sources, nodes, roots, generat
         stage: Select compile, layout or publication artifact demand.
     """
     plan = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + ("/" + stage + "_generator_plan"))
-    values = dict(model = configuration.model.path, directory = configuration.directory.path, output = plan.path, nodes = nodes, roots = roots, stage = stage, files = [file.path for file in sources.to_list()])
-    esp_idf_build_action(ctx, configuration, "generator_plan", values, configuration.files.to_list() + sources.to_list(), [plan], "EspIdfGeneratorPlan")
+    selection = esp_idf_configuration_declarations(nodes, roots)
+    values = dict(model = configuration.model.path, directory = configuration.directory.path, output = plan.path, nodes = selection.nodes, roots = selection.roots, stage = stage)
+
+    # The planner serializes paths from the model. Actual producers below bind
+    # the complete original Files; their bytes are not planner inputs.
+    esp_idf_build_action(ctx, configuration, "generator_plan", values, configuration.files.to_list(), [plan], "EspIdfGeneratorPlan")
     execution = ctx.toolchains[ESP_IDF_EXECUTION_TYPE]
     runtime = execution.runtimes[configuration.sdk.runtime_key]
     distribution = configuration.sdk.tools[execution.host]

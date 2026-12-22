@@ -15,7 +15,8 @@ condition programs never enter member unit/archive identities. Effective ordered
 settings and bounded complete File bindings retain their existing cache units.
 Condition/topology edits may rerun Configure/planning; only changed member recipes,
 File bytes or complete tool/runtime inputs require recompilation. An inactive source
-body can rerun planning without emitting a unit/archive for that branch. All
+body reruns source indexing; equal lexical/membership records preserve planning
+without emitting a unit/archive for that branch. All
 candidate declarations remain analyzed, Kconfig roots remain available, and upstream
 source acquisition or generated-File preparation can still occur. An independent
 active edge may select a member beneath an otherwise false group. The SDK aggregate is resolved against
@@ -143,7 +144,7 @@ Image rules and runtime/importer adapters own action registration and CMake mode
 interpretation. Sessions and projections retain action-local state; source templates
 are complete declared runtime data. Script, template, runfile or dependency-layout
 maintenance can invalidate image actions, including unrelated units when their
-complete tool closure changes, but must not enter physical extraction implementation
+complete role-specific tool closure changes, but must not enter physical extraction implementation
 closures. Byte-identical models/recipes do not alone preserve upgrade cache entries.
 Steady-state edit/replay measurements use a fixed implementation. Equal facade-selected repository specs
 and unchanged implementations/inputs reuse materialization even if extensions run.
@@ -331,3 +332,8 @@ clean-output disk replay. Require positive hits, no unexpected local image
 spawns and byte-identical restored outputs; report any permitted launcher preparation
 separately. One local replay does not establish remote transport, cross-worker bytes
 or hardware behavior. Selection/parsing/analysis is not native execution evidence.
+
+Build-stage canonical indexing, factored File bindings, GCC-observed original-source input projection,
+link projection and compiler tool roles are specified in
+[ADR 0016](0016-canonical-build-projections.md). Defaults retain their raw CMake
+input boundary; distinct image owners retain independent objects.

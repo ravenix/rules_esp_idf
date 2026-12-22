@@ -151,9 +151,13 @@ complete declared Files; external Kconfig includes require explicit bindings.
 
 
 Canonical models retain logical project roots, resolved values, selected sources,
-ordered dependency semantics and actual metadata references. Configure/planning
-consume conservative inventories. Individual compiler actions consume their own
-projected recipes, bounded headers/configuration children and complete selected
+ordered dependency semantics and actual metadata references. Configure/source
+indexing consume conservative inventories. SDK/import indexing is independent of
+configuration/native bodies; native indexing merges its closed records. Planning
+reads the resulting canonical index. Compilers retain their original complete
+bounded header/configuration inputs, so effective sdkconfig.h changes can still
+invalidate every consuming unit.
+Individual compiler actions consume their own recipes and complete selected
 runtime/tools. Equal config values across different image owners do not guarantee
 shared object actions. CSV changes can alter native CMake decisions and legitimately
 recompile affected units. Version changes can reach public headers or flags.

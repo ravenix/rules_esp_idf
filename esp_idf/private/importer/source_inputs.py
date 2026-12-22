@@ -29,13 +29,16 @@ class EspIdfFileInventory:
 
 
 class EspIdfTextualInputs:
-    def __init__(self):
+    def __init__(self, closed=False):
         self.records = {}
         self.reads = 0
         self.bytes_read = 0
+        self.closed = closed
 
     def record(self, path):
         if path not in self.records:
+            if self.closed:
+                raise ValueError("Source index has no declared textual record: " + path)
             data = Path(path).read_bytes()
             self.reads += 1
             self.bytes_read += len(data)
@@ -56,6 +59,9 @@ class EspIdfTextualInputs:
         return self.record(path)[0]
 
     def directives(self, path):
+        # Internal lexical record: [quoted, (literal, dynamic), body, linker, lto].
+        # LTO states: 0=absent, 1=textual mention, 2=binary GNU LTO payload.
+        # Snapshots serialize these fields explicitly in inputs.textual_snapshot.
         record = self.record(path)
         if record[1] is None:
             data = record[2].replace(b"\\\r\n", b"").replace(b"\\\n", b"")
@@ -93,6 +99,10 @@ class EspIdfTextualInputs:
                         literals.append(os.fsdecode(match[1]))
                     else:
                         dynamic = True
+            if len(record) < 4:
+                record.append(_esp_idf_linker_directives(record[2]))
+            if len(record) < 5:
+                record.append((2 if b"\0" in record[2] else 1) if b".gnu.lto_" in record[2] else 0)
             record[1] = (literals, dynamic)
             record[2] = b""  # Release source bodies after producing both projections.
         return record[1]
@@ -217,3 +227,19 @@ class EspIdfIncludeGraph:
             children, _ = self.read_edges(path, search)
             pending.extend(child for child in children if child not in found)
         return frozenset(found)
+
+
+def _esp_idf_linker_directives(data):
+    """Record conservative GNU ld file references without suffix assumptions."""
+    if b"\0" in data:
+        return [], False
+    data = re.sub(rb'/\*.*?\*/|//[^\n]*|^\s*#[^\n]*', b" ", data, flags=re.S | re.M)
+    names = []
+    opaque = bool(re.search(rb"\b(?:INPUT|GROUP|STARTUP|SEARCH_DIR|AS_NEEDED)\s*\(", data))
+    for match in re.finditer(rb"\bINCLUDE\b([^\n]*)", data):
+        value = re.match(rb'\s+(?:"([^"\n]+)"|([^\s;{}()]+))', match[1])
+        if value:
+            names.append(os.fsdecode(value[1] or value[2]))
+        else:
+            opaque = True
+    return names, opaque

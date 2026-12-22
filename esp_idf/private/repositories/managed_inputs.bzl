@@ -25,6 +25,9 @@ def _esp_idf_managed_inputs_impl(ctx):
         roots = [str(root) for root in ctx.attr.roots],
     )
     ctx.file("request.json", json.encode(dict(identity = identity, trees = trees)), executable = False)
+
+    # Ten-minute repository fingerprinter timeout; changes affect scheduling,
+    # not the canonical inventory bytes or productive action selection.
     result = ctx.execute([str(python), "-I", "-B", str(ctx.path(ctx.attr._fingerprinter)), str(ctx.path("request.json")), str(ctx.path("inputs.json"))], timeout = 600)
     if result.return_code:
         fail("Managed resolution input fingerprint failed:\n" + result.stdout + result.stderr)

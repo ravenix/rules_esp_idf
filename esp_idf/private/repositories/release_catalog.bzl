@@ -5,41 +5,27 @@ URLs include submodules; GitHub-generated source archives are insufficient.
 Constraints are fetched live and bound by content to generated Python snapshots.
 """
 
+# Origin: Espressif espidf.constraints.vX.Y.txt endpoints; ADRs 0005/0007.
+# Rationale: Reviewed per-series Python minor policy bootstraps resolution before SDK loading.
 ESP_IDF_CONSTRAINTS = {
-    "5.0": struct(
-        python_version = "3.10",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.0.txt",
-    ),
-    "5.1": struct(
-        python_version = "3.10",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.1.txt",
-    ),
-    "5.2": struct(
-        python_version = "3.10",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.2.txt",
-    ),
-    "5.3": struct(
-        python_version = "3.12",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.3.txt",
-    ),
-    "5.4": struct(
-        python_version = "3.12",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.4.txt",
-    ),
-    "5.5": struct(
-        python_version = "3.12",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v5.5.txt",
-    ),
-    "6.0": struct(
-        python_version = "3.12",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v6.0.txt",
-    ),
-    "6.1": struct(
-        python_version = "3.12",
-        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v6.1.txt",
-    ),
+    series: struct(
+        python_version = python_version,
+        url = "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v" + series + ".txt",
+    )
+    for series, python_version in {
+        "5.0": "3.10",
+        "5.1": "3.10",
+        "5.2": "3.10",
+        "5.3": "3.12",
+        "5.4": "3.12",
+        "5.5": "3.12",
+        "6.0": "3.12",
+        "6.1": "3.12",
+    }.items()
 }
 
+# Origin: Each exact Espressif full release asset URL and its SHA-256 integrity below.
+# Rationale: Immutable acquisition trust anchors must remain pinned, never self-approve downloaded bytes.
 ESP_IDF_RELEASES = {
     "v5.0-beta1": struct(
         url = "https://github.com/espressif/esp-idf/releases/download/v5.0-beta1/esp-idf-v5.0-beta1.zip",

@@ -9,6 +9,7 @@ from pathlib import Path
 import signal
 import subprocess
 import os
+import time
 
 from tests.support.image_fixture import esp_idf_prepare_image
 from tests.support.paths import esp_idf_bazel
@@ -111,7 +112,7 @@ def esp_idf_output_hashes(workspace):
 
 
 def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None, manifest_probe=False,
-                legacy_drivers=False, repository_cache=None, action_cache=None, bootloader_build_system=None, spawn_strategy="sandboxed"):
+                legacy_drivers=False, repository_cache=None, action_cache=None, bootloader_build_system=None, spawn_strategy="sandboxed", jobs=4):
     root = Path(work_dir).resolve()
     workspace = root / "consumer"
     esp_idf_prepare_image(workspace, version=version, chip=chip, build_system=build_system, manifest_probe=manifest_probe,
@@ -119,7 +120,7 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
     bazel = bazel or esp_idf_bazel()
     command = [bazel, "--nohome_rc", "--nosystem_rc", "--output_base=" + str(root / "output")]
     cache_options = ["--repository_cache=" + str(repository_cache)] if repository_cache else []
-    report = {"execution_cache_hits_measured": False, "spawn_strategy": spawn_strategy, "stages": {}}
+    report = {"execution_cache_hits_measured": False, "spawn_strategy": spawn_strategy, "jobs": jobs, "stages": {}}
     disk_cache = Path(action_cache).resolve() if action_cache else root / "disk_cache"
     if action_cache:
         report["reused_action_cache"] = str(disk_cache)
@@ -134,8 +135,9 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
         log = root / (stage + ".compact")
         profile = root / (stage + ".profile.gz")
         build_timeout = 3600
-        arguments = command + ["build", "//app:images", "--jobs=4", "--spawn_strategy=" + spawn_strategy, "--noshow_progress", *cache_options,
+        arguments = command + ["build", "//app:images", "--jobs=" + str(jobs), "--spawn_strategy=" + spawn_strategy, "--noshow_progress", *cache_options,
                                     "--disk_cache=" + str(disk_cache), "--execution_log_sort=false", "--noslim_profile", "--profile=" + str(profile), "--execution_log_compact_file=" + str(log)]
+        started = time.monotonic()
         with subprocess.Popen(arguments, cwd=workspace, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
             try:
                 stdout, stderr = process.communicate(timeout=build_timeout)
@@ -158,6 +160,7 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
         processes = esp_idf_process_counts(result.stderr)
         records = esp_idf_local_spawns(profile)
         report["stages"][stage] = {
+            "wall_seconds": round(time.monotonic() - started, 3),
             "processes": processes,
             "local_spawn_mnemonics": dict(Counter(item["mnemonic"] for item in records)),
             "local_spawns": records,
@@ -203,7 +206,7 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
         original = source.read_text()
         # A reused diagnostic cache can already contain an earlier source probe.
         # Require new compiler executions without changing the original baseline.
-        nonce = hashlib.sha256(str(root).encode()).hexdigest()
+        nonce = hashlib.sha256((str(root) + ":" + str(time.time_ns())).encode()).hexdigest()
         report["source_mutation_nonce"] = nonce
         source.write_text('/* cache probe ' + nonce + ' */\nextern "C" void app_main(void) { __asm__ volatile ("nop"); }\n')
         changed = esp_idf_build("source_body")
@@ -212,13 +215,32 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
         for configuration in ("factory", "ota"):
             assert any("//app:main/main.cpp " in item["name"] and item["name"].endswith("//app:" + configuration + "_image")
                        for item in compiles), "Missing main.cpp execution for " + configuration
-        assert not [item for item in changed if item.get("mnemonic") == "EspIdfConfigure"], "Native source body edit reconfigured image"
+        assert not [item for item in changed if item.get("mnemonic") in {"EspIdfConfigure", "EspIdfSdkSourceIndex", "EspIdfCompilePlan", "EspIdfGeneratorPlan"}], "Native body edit invalidated configuration/planning"
 
         assert report["stages"]["source_body"]["output_sha256"] != report["stages"]["baseline"]["output_sha256"], "Source probe did not change image bytes"
         source.write_text(original)
         esp_idf_build("source_return")
         assert not report["stages"]["source_return"]["local_spawn_mnemonics"].get("EspIdfCompile"), "Source return recompiled sources instead of reusing cached objects"
         assert report["stages"]["baseline"]["output_sha256"] == report["stages"]["source_return"]["output_sha256"], "Restored source did not restore image bytes"
+        source.write_text(original + "\n/* trailing cache comment " + nonce + " */\n")
+        comment = esp_idf_build("source_comment")
+        assert not [item for item in comment if item["mnemonic"] in {"EspIdfConfigure", "EspIdfSdkSourceIndex", "EspIdfGeneratorPlan", "EspIdfCompilePlan", "EspIdfArchive", "EspIdfImage"}], "Comment edit invalidated planning/archive/image"
+        assert report["stages"]["baseline"]["output_sha256"] == report["stages"]["source_comment"]["output_sha256"]
+        source.write_text(original)
+        esp_idf_build("comment_return")
+        kconfig = workspace / "app/components/image/Kconfig.projbuild"
+        kconfig_original = kconfig.read_text()
+        # A fresh unused symbol makes this a genuinely new configuration even
+        # when this owned workspace and its diagnostic cache are reused.
+        symbol = "ESP_IDF_CACHE_PROBE_" + nonce[:16].upper()
+        report["unused_configuration_symbol"] = symbol
+        kconfig.write_text(kconfig_original + "\nconfig " + symbol + "\n    bool\n    default y\n")
+        unused = esp_idf_build("unused_configuration_value")
+        assert any(item["mnemonic"] == "EspIdfConfigure" for item in unused), "Kconfig probe did not configure"
+        assert not [item for item in unused if item["mnemonic"] in {"EspIdfSdkSourceIndex", "EspIdfArchive", "EspIdfImage"}], "Unused Kconfig value rebuilt archives or reconverted firmware"
+        assert report["stages"]["baseline"]["output_sha256"] == report["stages"]["unused_configuration_value"]["output_sha256"]
+        kconfig.write_text(kconfig_original)
+        esp_idf_build("configuration_return")
         # Discard only this probe's outputs. Keep its private disk cache for a measured rebuild.
         result = subprocess.run(command + ["clean"], cwd=workspace, capture_output=True, text=True, timeout=180)
         if result.returncode:
@@ -236,6 +258,10 @@ def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None
         (root / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         return report
     finally:
+        if "original" in locals():
+            source.write_text(original)
+        if "kconfig_original" in locals():
+            kconfig.write_text(kconfig_original)
         subprocess.run(command + ["shutdown"], cwd=workspace, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
 
 

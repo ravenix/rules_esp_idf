@@ -12,10 +12,16 @@ import unittest
 
 from tests.repositories.tool_repository_cache_test import esp_idf_archive
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
+# Origin: tests/repositories/host_repositories_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_HOSTS = ("linux-amd64", "linux-i686", "linux-arm64", "linux-armel", "linux-armhf",
          "macos", "macos-arm64", "win32", "win64", "win-arm64")
 
+# Origin: tests/repositories/host_repositories_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_FIXTURE = r'''load("@rules_esp_idf//esp_idf/private/repositories:shared_tools.bzl", "esp_idf_bind_toolset", "esp_idf_declare_shared")
 load("@rules_esp_idf//esp_idf/private/repositories:execution_registration.bzl", "esp_idf_runtime_registration")
 def _esp_idf_registry_impl(ctx):

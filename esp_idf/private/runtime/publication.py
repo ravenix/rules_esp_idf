@@ -10,10 +10,17 @@ from esp_idf.private.common.serialization import esp_idf_write_json, esp_idf_fil
 
 from . import tools
 
+# Origin: SDK config/sdkconfig.json flash/placement keys.
+# Rationale: Schema-3 layout compatibility projects physical settings, not all config values.
 _ESP_IDF_FLASH_KEYS = (
     "IDF_TARGET", "BOOTLOADER_OFFSET_IN_FLASH", "PARTITION_TABLE_OFFSET",
     "ESPTOOLPY_FLASHSIZE", "ESPTOOLPY_FLASHMODE", "ESPTOOLPY_FLASHFREQ",
 )
+
+# Origin: gen_esp32part.py TYPES / esp_partition_type_t, also schema-3 wire IDs.
+# Rationale: older SDK parsers lack the two system types; descriptors still need
+# stable synthetic primary entries. Validate newer SDK enum values before use.
+_ESP_IDF_PARTITION_TYPES = dict(app=0, data=1, bootloader=2, partition_table=3)
 
 
 def _esp_idf_read(path):
@@ -65,7 +72,14 @@ def _esp_idf_resolved_table(spec, model, settings, layout_config):
     layout = layouts[0]
     roots = dict(model["execution_roots"], **{"$GEN": spec["directory"]})
     native = _esp_idf_native_layout(spec, layout)
-    parsed = tools._esp_idf_partition_module(spec["sdk"])["PartitionTable"].from_binary(native.read_bytes())
+    module = tools._esp_idf_partition_module(spec["sdk"])
+    for kind, value in module["TYPES"].items():
+        if kind in _ESP_IDF_PARTITION_TYPES and value != _ESP_IDF_PARTITION_TYPES[kind]:
+            raise ValueError("SDK partition types differ from the descriptor wire format")
+    table_size = module["PARTITION_TABLE_SIZE"]
+    if type(table_size) is not int or table_size <= 0:
+        raise ValueError("Invalid SDK partition-table size")
+    parsed = module["PartitionTable"].from_binary(native.read_bytes())
     csv = esp_idf_expand(layout["source"], roots)
     boot, offset = settings["BOOTLOADER_OFFSET_IN_FLASH"], settings["PARTITION_TABLE_OFFSET"]
     if boot < 0 or offset <= boot:
@@ -77,11 +91,14 @@ def _esp_idf_resolved_table(spec, model, settings, layout_config):
         item = dict(offset=part.offset, size=part.size, type=part.type, subtype=part.subtype,
                     encrypted=bool(getattr(part, "encrypted", False)))
         partitions[part.name] = item
-        if part.type in (2, 3) and part.subtype == 0:
+        # SDK system partitions use subtype 'primary' (zero). Older parsers
+        # have no named system subtypes; schema 3 reserves that same zero ID.
+        if part.type in (_ESP_IDF_PARTITION_TYPES["bootloader"], _ESP_IDF_PARTITION_TYPES["partition_table"]) and part.subtype == 0:
             if part.type in primary:
                 raise ValueError("Duplicate primary system partition")
             primary[part.type] = item
-    for name, kind, address, size in (("bootloader", 2, boot, offset - boot), ("partition_table", 3, offset, 0x1000)):
+    for name, address, size in (("bootloader", boot, offset - boot), ("partition_table", offset, table_size)):
+        kind = _ESP_IDF_PARTITION_TYPES[name]
         item = primary.get(kind, dict(offset=address, size=size, type=kind, subtype=0, encrypted=False))
         if item["offset"] != address or item["size"] != size:
             raise ValueError("Primary system partition contradicts the selected SDK configuration")
@@ -186,7 +203,7 @@ def _esp_idf_validation(spec, table):
     slot = _esp_idf_select(table, partition)
     if slot.get("encrypted"):
         raise ValueError("Encrypted partition publication requires an explicit supported encryption contract")
-    if slot["type"] == 3:
+    if slot["type"] == _ESP_IDF_PARTITION_TYPES["partition_table"]:
         raise ValueError("Primary partition table is included automatically by the package")
     policy, limit = None, slot["size"]
     if profile is not None:
@@ -194,15 +211,15 @@ def _esp_idf_validation(spec, table):
             raise ValueError("Image and partition table have incompatible flash settings")
         policy = profile["size_policy"]
         if policy["type"] == "app_partition":
-            if slot["type"] != 0:
+            if slot["type"] != _ESP_IDF_PARTITION_TYPES["app"]:
                 raise ValueError("Application image requires an application partition")
         elif policy["type"] == "flash_region":
-            if slot["type"] != 2 or slot["subtype"] != 0 or policy["offset"] != slot["offset"]:
+            if slot["type"] != _ESP_IDF_PARTITION_TYPES["bootloader"] or slot["subtype"] != 0 or policy["offset"] != slot["offset"]:
                 raise ValueError("Image has incompatible fixed flash placement")
             limit = min(limit, policy["limit"])
         else:
             raise ValueError("Unsupported image size policy: " + policy["type"])
-    elif slot["type"] in (0, 2):
+    elif slot["type"] in (_ESP_IDF_PARTITION_TYPES["app"], _ESP_IDF_PARTITION_TYPES["bootloader"]):
         raise ValueError("Executable partition requires a typed image")
     size = Path(spec["binary"]).stat().st_size
     if not size or size > limit:

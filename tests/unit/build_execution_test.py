@@ -22,6 +22,18 @@ def _esp_idf_directory(directory):
 
 
 class EspIdfBuildExecutionTest(unittest.TestCase):
+    def test_image_recipe_preserves_worker_exports_without_a_model_input(self):
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {}, clear=False):
+            recipe = Path(temporary) / "image.json"
+            recipe.write_text(json.dumps(dict(schema=1, arguments=["--chip", "fixture", "elf2image"])))
+            captured = []
+            def convert(spec):
+                captured.append((spec, os.environ["ESP_IDF_FIXTURE_ENV"]))
+            with patch.object(build.tools, "_esp_idf_image", convert):
+                build.esp_idf_artifact_action(dict(operation="image", recipe=str(recipe), elf="image.elf", output="image.bin",
+                    tool_environment={"ESP_IDF_FIXTURE_ENV": "worker-export"}))
+            self.assertEqual(captured, [(dict(elf="image.elf", output="image.bin", arguments=["--chip", "fixture", "elf2image"]), "worker-export")])
+
     def test_imported_configuration_publishes_actual_outputs_without_resolving_another_scope(self):
         from argparse import Namespace
         from esp_idf.private.common.serialization import esp_idf_digest

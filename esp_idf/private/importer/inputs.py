@@ -246,8 +246,9 @@ class EspIdfInputScopes:
         return self.quoted_closures[logical]
 
     def textual_snapshot(self):
+        # Wire fields: quoted, literal, dynamic, linker references, LTO state.
         return {
-            self.paths.normalize(path): [record[0], *self.textual.directives(path)]
+            self.paths.normalize(path): [record[0], *self.textual.directives(path), record[3], record[4]]
             for path, record in self.textual.records.items()
         }
 

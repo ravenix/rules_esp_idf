@@ -14,14 +14,14 @@ def _esp_idf_file(files, path):
 def _esp_idf_source_display(file, owner):
     return str(file.owner) if file.owner != None else owner
 
-def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_directories, tools, additional_inputs, additional_params):
+def _esp_idf_compile_inventory(input_directories, additional_inputs, owner):
     files = {file.path: file for file in additional_inputs["sources"].to_list()}
-    displays = {file.path: _esp_idf_source_display(file, additional_params["label"]) for file in files.values()}
+    source_directories = []
     for key, directory in input_directories.items():
         if key != "plan":
+            source_directories.append(directory.directory)
             for file in directory.children:
                 files[file.path] = file
-                displays[file.path] = _esp_idf_source_display(directory.directory, additional_params["label"]) + "[" + _esp_idf_relative(file, directory.directory) + "]"
     plan = input_directories["plan"]
     sets, bindings, sources, recipes, responses = {}, {}, {}, [], {}
     for file in plan.children:
@@ -37,9 +37,22 @@ def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_direct
             recipes.append((parts[1], file))
         elif parts[0] == "arguments":
             responses[relative] = file
+
+    # Only translation units need progress displays.
+    displays = {file.path: _esp_idf_source_display(file, owner) for file in sources.values()}
+    for directory in source_directories:
+        prefix = directory.path + "/"
+        label = _esp_idf_source_display(directory, owner)
+        for file in sources.values():
+            if file.path.startswith(prefix):
+                displays[file.path] = label + "[" + _esp_idf_relative(file, directory) + "]"
     input_sets = {key: depset(values) for key, values in sets.items()}
-    for identity, recipe in recipes:
-        source = sources[identity]
+    return struct(displays = displays, sources = sources, recipes = recipes, responses = responses, input_sets = input_sets, bindings = bindings)
+
+def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_directories, tools, additional_inputs, additional_params):
+    data = _esp_idf_compile_inventory(input_directories, additional_inputs, additional_params["label"])
+    for identity, recipe in data.recipes:
+        source = data.sources[identity]
         basename = source.basename.rsplit(".", 1)[0] + ".o"
         output = template_ctx.declare_file("objects/" + identity + "/" + basename, directory = output_directories["objects"])
         arguments = json.decode(additional_params["arguments"]) + ["esp_idf_build_unit", recipe.path, output.path]
@@ -49,14 +62,14 @@ def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_direct
         # Complete legacy toolsets may expose the distribution as a tree. Keep
         # their JSON protocol when a driver cannot be bound to a regular File.
         if role in tools:
-            supports = [_esp_idf_file(responses, "arguments/compile/" + identity + "/" + name + ".rsp") for name in ("before", "after")]
+            supports = [_esp_idf_file(data.responses, "arguments/compile/" + identity + "/" + name + ".rsp") for name in ("before", "after")]
         template_ctx.run(
             executable = tools["python"],
             arguments = arguments,
-            inputs = depset([recipe, source] + supports, transitive = [input_sets[key] for key in bindings.get(identity, [])]),
+            inputs = depset([recipe, source] + supports, transitive = [data.input_sets[key] for key in data.bindings.get(identity, [])]),
             tools = [tools["runtime"], tools["distribution"]],
             outputs = [output],
-            progress_message = "ESP-IDF compile " + displays[source.path] + " " + additional_params["label"],
+            progress_message = "ESP-IDF compile " + data.displays[source.path] + " " + additional_params["label"],
         )
 
 # buildifier: disable=unused-variable
@@ -104,9 +117,9 @@ def esp_idf_compilation_actions(ctx, config, plan, generated, sources, objects, 
     if not hasattr(ctx.actions, "map_directory"):
         fail("rules_esp_idf requires Bazel >=9.0.2 for individual compile actions")
     execution = ctx.toolchains[ESP_IDF_EXECUTION_TYPE]
-    runtime = execution.runtimes[config.sdk.runtime_key]
+    runtime = getattr(execution, "compiler_runtimes", {}).get(config.sdk.runtime_key, execution.runtimes[config.sdk.runtime_key])
     distribution = config.sdk.tools[execution.host]
-    tools = {"python": runtime.executable, "runtime": runtime.files, "distribution": distribution.files}
+    tools = {"python": runtime.executable, "runtime": runtime.files, "distribution": getattr(distribution, "compiler_files", distribution.files)}
     compiler = distribution.compiler
     distribution_files = {file.path: file for file in distribution.files.to_list() if not file.is_directory}
     suffix = ".exe" if compiler.path.endswith(".exe") else ""

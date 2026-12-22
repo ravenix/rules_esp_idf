@@ -14,8 +14,12 @@ import tarfile
 import tempfile
 import unittest
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
 
+# Origin: tests/repositories/tool_repository_cache_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_FIXTURE = r"""load("@rules_esp_idf//esp_idf/private/repositories:tool_repositories.bzl", "esp_idf_toolset_repository")
 # Model the selection extension's transitive loads without using a real SDK.
 load("@rules_esp_idf//esp_idf:tools.bzl", "esp_idf_declare_toolset")
@@ -25,6 +29,8 @@ esp_idf_fixture = module_extension(implementation=_esp_idf_impl)
 """
 
 
+# Origin: tests/repositories/tool_repository_cache_test.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_SHARED_INPUTS = r"""def _esp_idf_impl(ctx):
     prefix = "@@" + ctx.name + "//:"
     for label, digest in ctx.attr.archives.items():

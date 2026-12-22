@@ -4,9 +4,9 @@ import json
 import re
 
 if __package__:
-    from .common import ESP_IDF_SCHEMA, esp_idf_digest
+    from .common import ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES, ESP_IDF_SCHEMA, esp_idf_digest
 else:  # Direct repository-tool invocation.
-    from common import ESP_IDF_SCHEMA, esp_idf_digest
+    from common import ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES, ESP_IDF_SCHEMA, esp_idf_digest
 
 
 def esp_idf_sdk_closure(profile, roots, public_only=False):
@@ -124,7 +124,7 @@ def esp_idf_metadata_projection(values, profile):
         "$PROJECT_VERSION": profile["project_version"],
     }
     return {
-        token: value[:31].replace("\\", "\\\\").replace('"', '\\"')
+        token: value[:ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES - 1].replace("\\", "\\\\").replace('"', '\\"')
         for token, value in roots.items()
         if token in text
     }

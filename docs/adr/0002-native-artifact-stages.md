@@ -50,8 +50,11 @@ inputs. Resource compiler actions use SDK-derived ASM contexts. Inactive candida
 components still emit no compiler/archive actions.
 `EspIdfCompilePlan` selects the active SDK/native/ordinary dependency closure and
 emits canonical per-unit recipes, GNU response files, shared input-set bindings,
-ordered archive recipes and a separate relocatable archive index. The full model
-and source inventories belong to planning. Planning reuses configuration-owned lexical records, context-specific
+ordered archive recipes and a separate relocatable archive index. The model
+and canonical source index belong to planning. A separate SDK index owns complete
+SDK/import inventories independently of configuration/native bodies. Native indexing
+merges those closed records with declared native/configuration/generated inputs. Body-only edits preserve plan bytes
+and inputs; missing lexical records fail closed. Planning reuses configuration-owned lexical records, context-specific
 header closures and immutable input-set hashes. Each compiler receives projected
 Files and its own recipe/response files; adapter indexes are not compiler inputs.
 
@@ -76,8 +79,9 @@ quoting. Archives use ordered `rcsD` arguments, including empty archives.
 
 A private Starlark capability marks module-owned runtimes that produce response
 plans and execute their launch protocol. It forwards the existing Python tool
-and DefaultInfo unchanged. Execution toolchains carry that private capability;
-public provider fields and runtime labels remain unchanged. Unmarked custom
+and DefaultInfo unchanged. Standard bindings additionally select a compiler-only
+entry with the same snapshot and offer opt-in Linux C/C++ input/configuration probing. Execution toolchains
+carry those private capabilities; existing public runtime labels remain unchanged. Unmarked custom
 runtimes stay on JSON, including when their plan emits no response files.
 
 Canonical JSON recipes and the operation/recipe/output invocation remain
@@ -99,10 +103,16 @@ inherit their template's mnemonic/environment; merging compile and archive
 expansion would lose the existing mnemonic contract. Planning remains one action
 because graph selection requires execution-produced CMake/Kconfig data. Ordinary
 analysis cannot read it to create targets or preselect independent plan shards.
-`EspIdfLink` consumes the archive tree/index and executes configured preprocessing/
+Compilers retain their complete bounded source/header/configuration union, including
+conservative macro/forced includes. No separate compiler-probing stage is registered.
+See [ADR 0016](0016-canonical-build-projections.md) for the retained planning and link boundaries.
+`EspIdfLinkPlan` projects native inputs and a thin link recipe; an expanded
+`EspIdfLink` consumes the archives/recipe and executes configured preprocessing/
 ldgen recipes before final linking. Active native fragments flow through the
 archive index, and native whole-archive requests use scoped linker state. Neither
-mechanism creates configuration or compiler dependencies on fragment contents. The plan/object/archive trees are available
+mechanism creates configuration or compiler dependencies on fragment contents.
+ELF/map tree children are copied to the public regular Files; image conversion
+consumes its own argument recipe rather than the whole model. The plan/object/archive trees are available
 through EspIdfCompilationInfo and named output groups without creating file labels.
 
 Ninja metadata supplies exact membership and command protocols; Ninja never builds
@@ -217,14 +227,15 @@ See [ADR 0012](0012-operator-local-flashing.md).
 
 ## Cache Boundaries
 
-Native source-body edits rerun planning when its complete inventories change, but
-preserve configuration when absent from configure inputs. Unchanged unit recipes,
+Native source-body edits rerun canonical source indexing. Equal membership and
+directives preserve planning; bodies preserve configuration when absent from its
+inputs. Unchanged unit recipes,
 input sets and paths preserve unrelated object actions. SDK/import edits can rerun
 CMake; equal projected recipes and inputs still permit object reuse. Inactive
-branches are planning inputs but generate no compiler or archive actions.
+branches remain source-index inputs but generate no compiler/archive actions.
 
 A compile action is one cache unit and an archive action another. Conservative
-include scopes can invalidate additional objects; macro-computed includes retain
+include scopes can invalidate additional preprocess/direct actions; macro-computed includes retain
 the complete applicable scope. Literal textual includes preserve arbitrary suffixes
 and relative edges. Merely emitting a depfile does not prune an action's inputs.
 Complete selected runtime/tool changes can invalidate all consuming actions.
@@ -232,7 +243,7 @@ Complete selected runtime/tool changes can invalidate all consuming actions.
 Different image/configuration labels retain separate output trees; equal SDKs,
 defaults or source bodies do not automatically share objects across those owners.
 Link-stage recipe execution is part of its link action. Image conversion excludes
-CSV contents, but CSV-dependent model changes can invalidate conversion. Context-bound table generation consumes the real CSV. Checks/packages consume its
+CSV contents and unrelated model fields; changed image arguments or ELF invalidate conversion. Context-bound table generation consumes the real CSV. Checks/packages consume its
 table-bound evidence, and image bindings must retain that exact CSV File. Check/package output directories affect publication;
 source bytes matter even when query keys match. No persistent compiler subcache is
 used to simulate Bazel object reuse.

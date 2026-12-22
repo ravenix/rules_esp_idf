@@ -2,6 +2,10 @@
 
 import re
 
+# Origin: Module Kconfig postfix-program policy; ADR 0017.
+# Rationale: 4096 instructions bound validation/evaluation work; mirrored across languages and checked in tests.
+ESP_IDF_CONDITION_LIMIT = 4096
+
 
 def esp_idf_kconfig_matches(conditions, values, defer_unknown=False):
     """Evaluate every symbol in a reached group before reducing its conditions.
@@ -22,8 +26,8 @@ def esp_idf_kconfig_matches(conditions, values, defer_unknown=False):
         if not isinstance(program, list) or not program:
             raise ValueError("Kconfig condition requires a nonempty program")
         size += len(program)
-        if size > 4096:
-            raise ValueError("A dependency group's Kconfig conditions exceed 4096 instructions")
+        if size > ESP_IDF_CONDITION_LIMIT:
+            raise ValueError(f"A dependency group's Kconfig conditions exceed {ESP_IDF_CONDITION_LIMIT} instructions")
         depth = 0
         for instruction in program:
             if not isinstance(instruction, list) or not instruction:

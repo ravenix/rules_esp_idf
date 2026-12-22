@@ -41,6 +41,8 @@ def esp_idf_tree_fingerprint(root, all_files):
                 continue
             path = Path(directory) / name
             contents = hashlib.sha256(path.read_bytes()).hexdigest()
+            # POSIX owner/group/other executable bits affect tool/source identity;
+            # other permission bits do not change the declared input contents.
             digest.update(
                 json.dumps(
                     [name, contents, path.stat().st_mode & 0o111], separators=(",", ":")

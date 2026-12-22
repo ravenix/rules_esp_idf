@@ -89,6 +89,8 @@ def _esp_idf_binary_impl(ctx):
     metadata = json.decode(ctx.read(ctx.attr.metadata))
     return esp_idf_install_python_wheels(ctx, metadata, esp_idf_download_python_artifacts(ctx), pure_only = ctx.attr.pure_only)
 
+# Origin: python_process.bzl process attrs and python_install.py.
+# Rationale: Common artifact/install inputs; selected wheels stay explicit repository attrs.
 ESP_IDF_PYTHON_REPOSITORY_TOOLS = dict(
     ESP_IDF_PYTHON_PROCESS_ATTRS,
     metadata = attr.label(mandatory = True),

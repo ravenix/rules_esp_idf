@@ -74,7 +74,8 @@ esp_idf/
       kconfig_conditions.bzl Bounded canonical postfix condition constructors/validation
       component_inputs.bzl   Shared native source classification and logical include projection
       embedded.bzl           Resource declarations, configuration projection and ASM actions
-      compilation.bzl        Per-unit/archive action-template expansion and File binding
+      compilation.bzl        Per-unit compile/archive templates and File binding
+      linking.bzl            Link-plan expansion and regular ELF/map publication
       actions.bzl            Shared complete-input BUILD action registration
       imports.bzl            Shared concrete/SDK/catalog component declarations
       generators.bzl         Independent native producer action templates
@@ -106,7 +107,11 @@ esp_idf/
     runtime/
       build.py               Configure/planning sessions and remaining image stages
       kconfig_conditions.py  Typed final and three-valued preliminary condition evaluation
-      compilation.py         Stable recipes and named, context-keyed header input sets
+      compilation.py         Stable recipes and factored, context-keyed File input sets
+      source_index.py        Separate SDK/native canonical source membership and lexical projections
+      compiler.py            Compiler/archive process dispatch
+      compiler_entry.py      Snapshot-checked compiler-only entry
+      linking.py             Stable link recipes and conservative native File selection
       entry.py               Lazy dispatch before loading graph/generator adapters
       checked_entry.py       Static snapshot validation before operation dispatch
       launch.py              Thin driver launch and compatible JSON recipe execution

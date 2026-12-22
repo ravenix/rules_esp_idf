@@ -1,5 +1,7 @@
 """Pinned Bazel executables for isolated repository regression tests."""
 
+# Origin: Exact releases.bazel.build URLs and upstream .sha256 sidecars.
+# Rationale: Pinned test executables make isolated minimum/current Bazel regressions reproducible.
 _ESP_IDF_BAZEL_BINARIES = {
     "9.0.2": {
         "darwin-arm64": {

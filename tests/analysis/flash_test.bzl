@@ -7,7 +7,12 @@ load("//esp_idf:providers.bzl", "EspIdfPackageInfo")
 # buildifier: disable=bzl-visibility
 load("//esp_idf/private/rules:providers.bzl", "EspIdfFlashRuntimeInfo")
 
+# Origin: Public tools/BUILD.bazel operator setting labels.
+# Rationale: Tests assert command transition isolation using canonical public labels.
 _ESP_IDF_PACKAGE_FLAG = str(Label("//tools:package"))
+
+# Origin: Public tools/BUILD.bazel operator setting labels.
+# Rationale: Tests assert command transition isolation using canonical public labels.
 _ESP_IDF_PORT_FLAG = str(Label("//tools:port"))
 
 def _esp_idf_driver_impl(ctx):

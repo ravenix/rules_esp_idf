@@ -60,13 +60,17 @@ bases and a fresh shared contents cache; it does not disable repository caching.
 | SDK Python resolution/materialization | Stable locks feed independent binary/backend/source roots and runtimes | Selected live resolution refreshes on server startup. Artifact plans use Bazel hash-verified downloads; equal locks and implementations permit stable reuse. |
 | Loading and analysis | Providers, configured targets and declared actions | MODULE/BUILD/Starlark/configuration changes can repeat evaluation and analysis, including standalone Python-default or test-matrix changes. Extra configured targets need not imply extra executed work. |
 | CMake configuration | Canonical model and generated support tree | SDK/import inventories, graph declarations, manifests, defaults, Kconfig, CSV, adapters, selected tools and runtime are conservative inputs. |
-| Source generation | Supported generated compiler sources, including certificate assembly/data | Selected model/configuration, complete SDK/import/native inventories and tools/runtime. |
+| Source generation | Supported generated compiler sources, including certificate assembly/data | Own canonical closure recipe, complete required File bindings and selected tools/runtime; planning uses metadata and selection-only declarations. |
 | Native resource generation | One assembly File for one declared binary/text resource | Payload bytes, logical name/mode, template and complete selected tools/runtime; source bytes do not rename output identities. |
-| Compile planning | Active JSON/response recipes, shared input-set bindings, ordered archive recipes and index | Full model/configuration, generated sources and complete declared source inventories. |
+| SDK source indexing | Canonical SDK/import membership and lexical metadata | Complete SDK/import File inventories; no model/configuration/native body inputs. |
+| Native source indexing | Combined membership, CPP and linker-reference projections | Cached SDK index, native/configuration/generated Files; SDK bodies are not reread and native bodies do not enter planners directly. |
+| Compile planning | Active JSON/response recipes, factored File bindings, ordered archive recipes and index | Full model and closed canonical source index. |
+| Compiler input probe | Stable used configuration definitions and dependency/presence metadata per eligible Linux C/C++ unit | Original complete conservative unit input union and selected compiler/runtime role. |
 | Native generator closures | Independently expanded output groups | Own recipe, source/configuration bindings and complete selected tools/runtime. |
-| Individual compiler actions | One object per selected translation unit | Own recipe/response/source, bounded header/configuration/generated File inputs and complete selected tools/runtime. |
+| Individual compiler actions | One object per selected translation unit | Own recipe/responses, original actual source/header Files and projected configuration for proven Linux C/C++; complete original unit union for direct/unsafe fallbacks; complete compiler role. |
 | Individual archive actions | Ordered component archives | Own recipe/response, member objects and complete selected tools/runtime. |
-| Link | ELF, map and link-generated support | Archive tree, scripts, settings, ordinary extra inputs and selected tools/runtime. |
+| Link planning/publication | Thin link recipe, native bindings and regular ELF/map Files | Canonical model/index metadata; publication copies only linked outputs. |
+| Link | ELF, map and link-generated support | Archives, projected native scripts/data, complete SDK/import/config/resource inputs and selected tools/runtime. |
 | Image/table/placement/package | Separate conversion, context-bound table/OTA payload, checked placement and manifest actions | Explicit artifact/evidence bindings; full selected build tools/runtime can broaden invalidation. |
 
 The public image rule owns separate compile, archive, link and conversion actions;
@@ -147,7 +151,7 @@ require explicit declared roots and File bindings; source sentinels cannot hide
 actual CSV/script inputs or authorize undeclared tool/project inputs. Complete
 selected CMake/tool distributions remain Configure and generator tool inputs.
 
-Generator planning consumes the model/inventories and projects active producer
+Generator planning consumes the model/configuration and selection-only declarations and projects active producer
 closures into separate canonical recipes, input markers and output markers. Each
 connected native closure has one expanded action. Editing another closure changes
 neither its recipe bytes nor source bindings. Complete selected tools/runtime remain
@@ -256,8 +260,8 @@ Dependency groups preserve member identities and ordered effective interfaces.
 Their kconfig_conditions are typed canonical programs in Configure/planning inputs,
 not blanket compiler inputs. Changing grouping or conditions can rerun configuration/
 planning without changing individual member recipes. Group names do not identify
-member objects or archives. A changed inactive source remains a planning input but
-emits no unit/archive for that branch. Every candidate target must still analyze;
+member objects or archives. A changed inactive source reruns source indexing;
+equal lexical/membership records preserve planning and emit no inactive unit/archive. Every candidate target must still analyze;
 Kconfig roots, repository acquisition and generated-File preparation are not pruned
 by late selection. An independent active path may still select a shared member. Shared
 adapter implementation changes can invalidate the complete declared runtime; that
@@ -274,7 +278,7 @@ Every image retains its own output paths. Equal dependency lists, equivalent
 defaults, different metadata configurations or publication labels do not establish
 cross-owner object sharing or link interning. Image metadata can reach many
 units through headers/public settings; descriptor-only recompilation is not a
-universal guarantee. Inactive branches can rerun planning but emit no unit/archive
+universal guarantee. Inactive directive/membership edits can rerun planning but emit no unit/archive
 actions. Canonical model bytes and settings support stable projection; raw paths,
 arguments, complete tools and input contents still determine actual reuse.
 
@@ -353,7 +357,10 @@ Configuration emits canonical `model.json` plus a support TreeArtifact containin
 projections. Declared regular Files form an indexed inventory; actual TreeArtifacts
 are enumerated during execution. The lexical adapter preserves distinct configure
 quoted-edge and compiler directive projections, including conditional branches.
-Its canonical logical-path records avoid reading SDK/import bodies again in planning.
+Its canonical logical-path records seed `EspIdfSourceIndex`, which reads new native/
+generated Files and publishes closed CPP and linker-reference projections. CompilePlan
+reads only model/index metadata. Body edits with equal directives/membership
+preserve planning. Empty directory membership remains explicit.
 The index is internal metadata, not a compiler input or a substitute for source Files.
 
 Paths in models and archive indexes must use relocatable logical roots rather than the
@@ -377,16 +384,17 @@ even with equal projected bytes; measure upgrade invalidation separately from re
 under one fixed implementation. Shared manifest semantics, offline solver, Kconfig/CMake adapters,
 installed package trees and runtime validation remain complete declared dependencies.
 This separation removes no required SDK/runtime input and introduces no private cache.
-Complete SDK/import trees remain configure/plan/link inputs. Individual compiler
-actions consume a source, its recipe, bounded include-scope candidate sets, forced
-inputs/specs, and relevant generated/configuration children. They do not consume
-the whole model, plan or support tree. Source-only edits may repeat planning while
-unrelated projected compiler actions retain their entries.
+Complete SDK/import trees remain configure/SDK-index/link inputs. Native indexing consumes their closed metadata projection. Compilation consumes
+the bounded complete original source/header/forced/generated/configuration union.
+Unused configuration definitions are not filtered, and unknown compiler specs
+retain conservative native link inputs without content-hash capabilities.
+No compiler consumes the whole model, plan or support tree. Body-only edits
+repeat indexing while equal directives preserve planning.
 
 Planning memoizes header closures by ordered search context. A macro scope is
 traversed once as a multi-root graph, not as a separate closure for every member.
-Immutable shared sets retain their sorted paths and canonical hashes; marker
-parents and emitted sets are reused. These in-action memo tables expire with the
+Input sets are factored by identical unit membership; disjoint groups emit one
+marker per distinct File. Bindings preserve each exact original File union. These in-action memo tables expire with the
 action and cannot hide input changes. Set partitioning can differ internally while
 the compiler's actual File union and recipe bytes remain equal.
 
@@ -397,10 +405,21 @@ response files retain the complete declared source/configuration inventory,
 because their arguments may add arbitrary search paths or forced inputs.
 Literal assembly `.include`/`.incbin` files and forced-header edges are also bound. Native execroot quote scopes
 use declared native inputs and explicit SDK interfaces. Conservative scopes can
-still over-invalidate, and depfiles alone do not implement further pruning.
-`sdkconfig.h` changes can affect much of the SDK. Equal settings do not imply
+still over-invalidate probing/direct compilation; depfiles alone cannot prune
+these templates. Unused `sdkconfig.h` values preserve equal projected definitions
+and dependencies, allowing original-source compilation to reuse cached objects.
+Macro provenance and warning behavior remain intact. ASM/unsupported modes retain
+conservative direct compilation. First builds pay extra probe/filesystem-preparation
+costs. See [ADR 0016](../adr/0016-canonical-build-projections.md) for proof boundaries. Equal settings do not imply
 cross-label/chip sharing.
 
+Link planning selects active fragments, external archives, additional linker
+inputs and literal CPP/GNU ld references, regardless of filename suffix. Opaque
+options/references and GNU LTO inputs retain all native Files. Library flags
+resolve declared matching libraries; directory searches retain their native
+contents. SDK/import/configuration inventories
+remain complete. A thin link recipe excludes compile/config metadata it does not
+read. Image conversion consumes an independent argument recipe plus ELF.
 Linker preprocessing and ldgen execute within the link action; these internal
 substeps are not independently cached. Context-bound partition-table and OTA
 payload generation, checked placement and package metadata are distinct Bazel
@@ -544,7 +563,7 @@ that the driver consumes. Operator preparation can be chip-dependent without
 allowing device arguments to alter image identity.
 
 Conservative costs remain visible: full SDK/import/tool/runtime trees, inactive
-planning inputs, separate object trees for each image, configuration/metadata variants,
+indexing/planning inputs, separate object trees for each image, configuration/metadata variants,
 per-action runtime/sandbox preparation and output-base-specific source-wheel specs.
 Bazel uses normal action resource estimates, without rule-specific memory reservations.
 Adapter code changes can invalidate all actions that declare that runtime once;
@@ -553,9 +572,11 @@ Mixed component/CcInfo graphs can also add analyzed variants. Narrowing any boun
 provenance, source membership and independent SDK behavior; it must not silently
 claim exact header discovery, cross-owner sharing or new target discovery.
 
-Index construction belongs to configure's cost. Measure cold configuration plus
-its first plan, subsequent native-edit plans, unchanged builds and clean cache
-replay separately. Faster planning with a reusable index does not establish the
+Configure-owned scope indexing and separate SDK indexing contribute to initialization
+cost. Native/configuration edits retain the SDK index; native indexing merges its
+closed records with current declared native/support inputs. Measure cold configuration,
+SDK indexing and the first plan, subsequent native edits, unchanged builds and clean
+cache replay separately. Faster planning with a reusable index does not establish the
 same speedup for the complete build; full tool/runtime inputs and per-action
 preparation remain part of that measurement.
 

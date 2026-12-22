@@ -257,6 +257,16 @@ def esp_idf_main():
     if operation == "build_embed":
         _esp_idf_embed(spec)
         return
+    if operation in ("build_link_plan", "build_link_outputs"):
+        from .linking import esp_idf_link_plan_action, esp_idf_link_outputs_action
+
+        {"build_link_plan": esp_idf_link_plan_action, "build_link_outputs": esp_idf_link_outputs_action}[operation](spec)
+        return
+    if operation == "build_source_index":
+        from .source_index import esp_idf_source_index_action
+
+        esp_idf_source_index_action(spec)
+        return
     if operation.startswith("build_"):
         from .build import (
             esp_idf_artifact_action,

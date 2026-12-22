@@ -16,12 +16,14 @@ from struct import Struct
 from elftools.common.exceptions import ELFError
 from elftools.construct import ConstructError
 from elftools.elf import enums
+from elftools.elf.constants import SH_FLAGS, SHN_INDICES
 from elftools.elf.structs import ELFStructs
 
 
 def _esp_idf_framed(parts):
     digest = hashlib.sha256()
     for part in parts:
+        # elf/ar-link-contract-v1 frames each part with an unsigned 64-bit length.
         digest.update(len(part).to_bytes(8, "big"))
         digest.update(part)
     return digest.digest()
@@ -86,6 +88,7 @@ class EspIdfElfObject:
     """Read ordinary relocatable ELF structures and expose exact stored bytes."""
 
     def __init__(self, data):
+        # System V gABI e_ident: 16 bytes, EI_CLASS=4 and EI_DATA=5.
         if len(data) < 16 or data[4] not in (1, 2) or data[5] not in (1, 2):
             raise ValueError("Unsupported target ELF class/encoding")
         self.data = data
@@ -129,7 +132,7 @@ class EspIdfElfObject:
         # The compatibility contract hashes the original representation.
         return (
             b""
-            if section["sh_type"] == 8
+            if section["sh_type"] == enums.ENUM_SH_TYPE_BASE["SHT_NOBITS"]
             else _esp_idf_slice(self.data, section["sh_offset"], section["sh_size"])
         )
 
@@ -142,7 +145,7 @@ class EspIdfElfContract:
         self.excluded = {
             index
             for index, name in enumerate(self.object.names)
-            if not self.object.sections[index]["sh_flags"] & 2
+            if not self.object.sections[index]["sh_flags"] & SH_FLAGS.SHF_ALLOC
             and (
                 name.startswith(
                     (
@@ -164,13 +167,13 @@ class EspIdfElfContract:
         for index, section in enumerate(self.object.sections):
             if index in self.excluded:
                 continue
-            if section["sh_type"] == 17:
+            if section["sh_type"] == enums.ENUM_SH_TYPE_BASE["SHT_GROUP"]:
                 referenced.setdefault(section["sh_link"], set()).add(section["sh_info"])
-            if section["sh_type"] not in (4, 9):
+            if section["sh_type"] not in (enums.ENUM_SH_TYPE_BASE["SHT_RELA"], enums.ENUM_SH_TYPE_BASE["SHT_REL"]):
                 continue
             stride = (
                 self.object.layout.rela_size
-                if section["sh_type"] == 4
+                if section["sh_type"] == enums.ENUM_SH_TYPE_BASE["SHT_RELA"]
                 else self.object.layout.rel_size
             )
             if section["sh_entsize"] != stride or section["sh_size"] % stride:
@@ -186,6 +189,7 @@ class EspIdfElfContract:
                 start = position + self.object.layout.relocation_info_offset
                 info = self.object.layout.relocation_info.unpack_from(content, start)[0]
                 referenced.setdefault(section["sh_link"], set()).add(
+                    # ELF32_R_SYM shifts 8 bits, ELF64_R_SYM shifts 32 (gABI).
                     info >> (8 if width == 4 else 32)
                 )
         return referenced
@@ -194,7 +198,7 @@ class EspIdfElfContract:
         # Read original bytes, never Section.data(): compressed sections and names
         # must not be transformed by a parser's convenience APIs.
         content = bytearray(self.object.stored_content(section))
-        if section["sh_type"] not in (2, 11):
+        if section["sh_type"] not in (enums.ENUM_SH_TYPE_BASE["SHT_SYMTAB"], enums.ENUM_SH_TYPE_BASE["SHT_DYNSYM"]):
             return content
         stride = self.object.layout.symbol_size
         if section["sh_entsize"] != stride or len(content) % stride:
@@ -204,8 +208,9 @@ class EspIdfElfContract:
             # every symbol's bit fields would dominate complete sysroot scans.
             start = position + self.object.layout.symbol_section_offset
             shndx = self.object.layout.symbol_section.unpack_from(content, start)[0]
+            # ELF*_ST_BIND stores the binding in st_info's upper four bits.
             binding = content[position + self.object.layout.symbol_info_offset] >> 4
-            if shndx == 0xFFFF:
+            if shndx == SHN_INDICES.SHN_XINDEX:
                 raise ValueError(
                     "Extended target symbol section indices are unsupported"
                 )
@@ -238,7 +243,7 @@ class EspIdfElfContract:
                 section["sh_type"],
                 section["sh_flags"],
                 section["sh_addr"],
-                section["sh_size"] if section["sh_type"] == 8 else len(content),
+                section["sh_size"] if section["sh_type"] == enums.ENUM_SH_TYPE_BASE["SHT_NOBITS"] else len(content),
                 section["sh_link"],
                 section["sh_info"],
                 section["sh_addralign"],
@@ -274,6 +279,8 @@ class EspIdfArchiveContract:
         self.data = data
 
     def digest(self):
+        # GNU/BSD ar: 8-byte global magic, 60-byte member header, even alignment;
+        # name[0:16], decimal size[48:58], trailer[58:60]. Keep original bytes.
         parts, strings, offset = [b"ar-link-contract-v1"], b"", 8
         while offset < len(self.data):
             header = _esp_idf_slice(self.data, offset, 60)

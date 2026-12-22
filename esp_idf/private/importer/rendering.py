@@ -5,6 +5,8 @@ from pathlib import Path, PurePosixPath
 from esp_idf.private.common.quoting import esp_idf_cmake_quote
 
 
+# Origin: importer/templates and its BUILD.bazel declared template data.
+# Rationale: Explicit render entry points prevent arbitrary path/template discovery.
 ESP_IDF_TEMPLATE_NAMES = frozenset(
     {
         "cmake/catalog.cmake.j2",

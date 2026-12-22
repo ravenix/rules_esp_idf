@@ -1,5 +1,7 @@
 """Public extension contracts shared by production and API extraction."""
 
+# Origin: Public esp_idf module extension in extensions.bzl.
+# Rationale: Declared API schema, shared with Stardoc; not inferred from selected SDK contents.
 ESP_IDF_SDK_TAG = tag_class(attrs = {
     "name": attr.string(mandatory = True, doc = "Independent SDK facade name; also exports <name>_sources with original source File labels."),
     "version": attr.string(doc = "Exact reviewed SDK release; exclusive with source/constraints."),
@@ -11,6 +13,8 @@ ESP_IDF_SDK_TAG = tag_class(attrs = {
     "python_interpreter": attr.label(allow_single_file = True, doc = "Optional explicit host interpreter for this SDK; requires python_version. BUILD tools still use the matching rules_python toolchain."),
 })
 
+# Origin: Public esp_idf_python_tools extension in python_tools.bzl.
+# Rationale: Reviewed provisioning-tool override API, independent of SDK runtime packages.
 ESP_IDF_PYTHON_TOOLS_TAG = tag_class(attrs = {
     "index_url": attr.string(doc = "Reviewed tooling mirror; root configuration overrides dependency defaults."),
     "host": attr.string(doc = "Named host or local policy overriding the module declaration."),
@@ -18,6 +22,8 @@ ESP_IDF_PYTHON_TOOLS_TAG = tag_class(attrs = {
     "python_version": attr.string(doc = "Bootstrap interpreter major.minor; requires interpreter."),
 })
 
+# Origin: Public component_manager.bzl from_manifest extension API.
+# Rationale: Explicit acquisition/override schema; unselected manifests are not discovered.
 ESP_IDF_COMPONENT_MANAGER_MANIFEST_TAG = tag_class(attrs = {
     "name": attr.string(mandatory = True),
     "manifest": attr.label(mandatory = True, allow_single_file = True),

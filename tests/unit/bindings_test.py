@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_ROOT = esp_idf_module_root()
 
 
@@ -1251,19 +1253,26 @@ class EspIdfRuntimeDeclarationTest(unittest.TestCase):
             for call in binary.call_args_list
             if call.kwargs["name"] == "flash_driver"
         )
-        self.assertEqual(action.call_args.kwargs["name"], "_action_tools")
+        actions = {call.kwargs["name"]: call.kwargs for call in action.call_args_list}
+        self.assertEqual(set(actions), {"_action_tools", "_compiler_tools"})
+        generator = actions["_action_tools"]
+        compiler = actions["_compiler_tools"]
         self.assertNotIn("main.py", outputs)
         self.assertNotIn("action_main.py", outputs)
-        self.assertEqual(action.call_args.kwargs["main"], "//esp_idf/private/runtime:checked_entry.py")
-        self.assertEqual(action.call_args.kwargs["arguments"], ["3.12"])
+        self.assertEqual(generator["main"], "//esp_idf/private/runtime:checked_entry.py")
+        self.assertEqual(compiler["main"], "//esp_idf/private/runtime:compiler_entry.py")
+        self.assertEqual(generator["arguments"], ["3.12"])
+        self.assertEqual(compiler["arguments"], ["3.12"])
+        self.assertIn("//esp_idf/private/runtime:compiler_sources", compiler["deps"])
+        self.assertNotIn("//esp_idf/private/runtime:tools_sources", compiler["deps"])
         self.assertEqual(tools["args"], ["--runfile", "runtime/requirements_lock.txt", "3.12"])
         self.assertEqual(tools["config_settings"], {"@rules_python//python/config_settings:bootstrap_impl": "script"})
-        forward.assert_called_once_with(name="action_tools", tool=":_action_tools")
+        forward.assert_called_once_with(name="action_tools", tool=":_action_tools", compiler=":_compiler_tools")
         self.assertEqual(
             json.loads(outputs["runtime.json"])["action_tools"],
             "@@runtime//:action_tools",
         )
-        for declaration in [tools, action.call_args.kwargs, library.call_args.kwargs]:
+        for declaration in [tools, generator, compiler, library.call_args.kwargs]:
             for dependency in dependencies:
                 self.assertIn(dependency, declaration["deps"])
         self.assertIn("@sources//:pkg", tools["deps"])

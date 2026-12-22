@@ -9,7 +9,7 @@ from esp_idf.private.runtime.runtime import (
 )
 
 
-def esp_idf_main():
+def esp_idf_check_arguments():
     """Consume the private snapshot prefix without changing operation arguments."""
     if sys.argv[1] == "--runfile":
         _, snapshot, python_version = sys.argv[1:4]
@@ -20,6 +20,9 @@ def esp_idf_main():
         del sys.argv[1:3]
         esp_idf_check_snapshot(Path(snapshot).read_text(encoding="utf-8"), python_version)
 
+
+def esp_idf_main():
+    esp_idf_check_arguments()
     # Keep the compiler/archive hot path independent of configuration adapters.
     from esp_idf.private.runtime.entry import esp_idf_main as esp_idf_dispatch
 

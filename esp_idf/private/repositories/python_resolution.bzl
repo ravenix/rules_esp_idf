@@ -9,6 +9,9 @@ def _esp_idf_copy_requirements(ctx, source, sdk):
     # the generated lock. Each transitive include is a tracked repository input.
     pending = [source]
     outputs = {str(source): "requirements.in"}
+
+    # Module budget: bound transitive requirement reads to 256 distinct files.
+    # Cycles are deduplicated; exceeding the budget fails instead of truncating.
     for index in range(256):
         if index >= len(pending):
             break

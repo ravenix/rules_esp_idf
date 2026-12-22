@@ -18,6 +18,8 @@ from tests.support.execution_cache import esp_idf_execution_records
 from tests.support.paths import esp_idf_module_root
 
 
+# Origin: tests/support/launch_benchmark.py synthetic SDK/consumer fixture below.
+# Rationale: Fixed test input/expected contract; never used to select production SDK values.
 ESP_IDF_BENCHMARK_PROCESS = '''import sys,time,json
 from pathlib import Path
 start=time.perf_counter()

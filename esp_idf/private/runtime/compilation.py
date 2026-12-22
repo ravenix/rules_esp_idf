@@ -46,11 +46,17 @@ class EspIdfCompilePlan:
         self.spec, self.roots = spec, roots
         self.output = Path(spec["output"])
         self.output.mkdir(parents=True, exist_ok=True)
+        index = (
+            json.loads(Path(spec["source_index"]).read_text())
+            if spec.get("source_index") else None
+        )
+        if index is not None and index.get("schema") != 1:
+            raise ValueError("Unsupported compiler source index")
         files = set()
         # Production requests distinguish File and TreeArtifact paths at analysis
         # time. The fallback keeps direct private adapter callers compatible.
         directories = spec.get("directories")
-        names = spec["files"] + [spec["directory"], spec["generated"]]
+        names = [] if index is not None else spec["files"] + [spec["directory"], spec["generated"]]
         for name in names:
             path = Path(name)
             tree = name in directories if directories is not None else path.is_dir()
@@ -60,6 +66,8 @@ class EspIdfCompilePlan:
                 )
             else:
                 files.add(esp_idf_path(path))
+        if index is not None:
+            files.update(index["files"])
         # Adapter metadata is not a compiler input, including for opaque
         # response files. It describes the source inventory, not image data.
         files.discard(spec["directory"] + "/textual_inputs.json")
@@ -78,6 +86,8 @@ class EspIdfCompilePlan:
                 self.native_files.update(self.inventory.scope(esp_idf_path(path)))
             else:
                 self.native_files.add(esp_idf_path(path))
+        if index is not None:
+            self.native_files = set(index["native_files"])
         self.translation_units = {
             esp_idf_path(source)
             for node in spec["nodes"].values()
@@ -88,10 +98,18 @@ class EspIdfCompilePlan:
                 for source in group["srcs"]:
                     if not source.startswith("$PROJECT/"):
                         self.translation_units.add(self.expand(source))
+        self.lto_files = frozenset(index.get("lto_files", [])) if index is not None else frozenset()
         self.input_sets, self.header_scopes = {}, {}
-        self.textual = EspIdfTextualInputs()
+        self.unit_bindings = {}
+        self.opaque_link_inputs = False
+        self.directories = set(index["directories"]) if index is not None else None
+        self.textual = EspIdfTextualInputs(closed=index is not None)
+        if index is not None:
+            if set(index["textual"]) != files:
+                raise ValueError("Source index textual records differ from its inventory")
+            self.textual.records.update({path: [[], tuple(record), b""] for path, record in index["textual"].items()})
         snapshot = spec.get("textual_inputs")
-        if snapshot and Path(snapshot).is_file():
+        if index is None and snapshot and Path(snapshot).is_file():
             for logical, record in json.loads(Path(snapshot).read_text()).items():
                 path = self.expand(logical)
                 if path in self.files:
@@ -126,6 +144,7 @@ class EspIdfCompilePlan:
             self.parents.add(parent)
         # Markers contain no data. Avoid touch's failed utime probe on every
         # newly emitted File, while allowing repeated identical bindings.
+        # POSIX regular-file creation mode; the worker umask still applies.
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
         os.close(descriptor)
 
@@ -142,19 +161,15 @@ class EspIdfCompilePlan:
             if option in ("-I", "-iquote", "-isystem", "-idirafter"):
                 search.append(next(iterator))
             elif option.startswith(("-iquote", "-isystem", "-idirafter")):
-                search.append(
-                    option[7:]
-                    if option.startswith("-iquote")
-                    else option[8:]
-                    if option.startswith("-isystem")
-                    else option[10:]
-                )
+                prefix = next(value for value in ("-iquote", "-isystem", "-idirafter") if option.startswith(value))
+                search.append(option[len(prefix):])
             elif option.startswith("-I"):
                 search.append(option[2:])
             elif option in ("-include", "-imacros"):
                 forced.append(next(iterator))
             elif option.startswith(("-include", "-imacros")):
-                forced.append(option[8:])
+                prefix = "-include" if option.startswith("-include") else "-imacros"
+                forced.append(option[len(prefix):])
             elif option.startswith("@"):
                 forced.append(option[1:])
                 response = True
@@ -170,7 +185,8 @@ class EspIdfCompilePlan:
                 scopes.add(path)
             else:
                 children = self.scope(path)
-                if not children and not Path(path).is_dir():
+                directory = path in self.directories if self.directories is not None else Path(path).is_dir()
+                if not children and not directory:
                     raise ValueError(
                         "Header candidate has no declared producer: " + path
                     )
@@ -250,22 +266,24 @@ class EspIdfCompilePlan:
 
     def unit(self, source, options, includes, defines, identity, candidates=()):
         source = esp_idf_path(source)
+        self.opaque_link_inputs |= any(
+            option.startswith(("@", "-flto", "-ffat-lto-objects", "-fno-fat-lto-objects", "-flinker-output", "-fuse-linker-plugin", "-fplugin", "-wrapper", "--wrapper", "-B", "-specs", "--specs"))
+            for option in options
+        )
         if source not in self.files:
             raise ValueError("Source has no declared producer: " + source)
+        self.opaque_link_inputs |= source in self.lto_files
         key = hashlib.sha256(identity.encode()).hexdigest()
         relative = "objects/" + key + "/" + Path(source).stem + ".o"
+        bindings = []
         for headers in self.resolve_inputs(source, includes, options, candidates):
+            self.opaque_link_inputs |= bool(headers.intersection(self.lto_files))
             if not headers:
                 continue
             if headers not in self.input_sets:
-                ordered = sorted(headers)
-                input_set = hashlib.sha256(
-                    json.dumps(ordered, separators=(",", ":")).encode()
-                ).hexdigest()
-                for file in ordered:
-                    self.marker(self.output / "inputs" / input_set / file)
-                self.input_sets[headers] = input_set
-            self.marker(self.output / "bindings" / key / self.input_sets[headers])
+                self.input_sets[headers] = len(self.input_sets)
+            bindings.append(self.input_sets[headers])
+        self.unit_bindings[key] = bindings
         self.marker(self.output / "sources" / key / source)
         # Display the logical source path without including a sandbox path in identity.
         display = source
@@ -298,6 +316,34 @@ class EspIdfCompilePlan:
             self.output / "arguments" / "compile" / key / "after.rsp", after
         )
         return output
+
+    def finish(self):
+        """Factor overlapping sets without changing any compiler's File union.
+
+        Files with the same set membership form one disjoint group. Each File
+        needs one marker, rather than one per overlapping include context.
+        """
+        membership = {}
+        for files, identity in self.input_sets.items():
+            bit = 1 << identity
+            for file in files:
+                membership[file] = membership.get(file, 0) | bit
+        groups = {}
+        for file, mask in membership.items():
+            groups.setdefault(mask, []).append(file)
+        sets = {}
+        for mask, files in groups.items():
+            ordered = sorted(files)
+            identity = hashlib.sha256(json.dumps(ordered, separators=(",", ":")).encode()).hexdigest()
+            for file in ordered:
+                self.marker(self.output / "inputs" / identity / file)
+            while mask:
+                bit = mask & -mask
+                sets.setdefault(bit.bit_length() - 1, []).append(identity)
+                mask ^= bit
+        for unit, bindings in self.unit_bindings.items():
+            for identity in sorted({group for binding in bindings for group in sets[binding]}):
+                self.marker(self.output / "bindings" / unit / identity)
 
     def archive(self, name, members):
         key = hashlib.sha256(name.encode()).hexdigest()

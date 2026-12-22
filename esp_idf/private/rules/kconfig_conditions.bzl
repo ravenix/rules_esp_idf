@@ -1,6 +1,11 @@
 """Pure, bounded Kconfig condition programs; no SDK or toolchain dependencies."""
 
-_ESP_IDF_CONDITION_LIMIT = 4096
+# Origin: Module Kconfig postfix-program policy; ADR 0017.
+# Rationale: 4096 instructions bound validation/evaluation work; mirrored across languages and checked in tests.
+ESP_IDF_CONDITION_LIMIT = 4096
+
+# Origin: Kconfig scalar-condition identifier grammar [A-Za-z_][A-Za-z0-9_]*.
+# Rationale: ASCII lexical validation must match the runtime regex, without SDK loading.
 _ESP_IDF_SYMBOL_START = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
 
 def esp_idf_kconfig_program(condition):
@@ -18,8 +23,8 @@ def esp_idf_kconfig_program(condition):
     if type(expression) != "dict" or sorted(expression.keys()) != ["program", "schema"] or type(expression["schema"]) != "int" or expression["schema"] != 1:
         fail("Unsupported Kconfig condition schema")
     program = expression["program"]
-    if type(program) != "list" or not program or len(program) > _ESP_IDF_CONDITION_LIMIT:
-        fail("Kconfig condition requires 1..4096 instructions")
+    if type(program) != "list" or not program or len(program) > ESP_IDF_CONDITION_LIMIT:
+        fail("Kconfig condition requires 1.." + str(ESP_IDF_CONDITION_LIMIT) + " instructions")
     depth = 0
     for instruction in program:
         if type(instruction) != "list" or not instruction:

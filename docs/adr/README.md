@@ -3,7 +3,7 @@
 These decisions describe the implemented architecture of the independent
 `rules_esp_idf` module. Read ownership and phase boundaries in ADR 0001, artifact
 execution in ADRs 0002–0004, and Python/tool provisioning in ADRs 0005 and 0007.
-ADRs 0008 and 0011 define the cache identities those mechanisms must preserve.
+ADRs 0008, 0011 and 0016 define the cache identities and build projections those mechanisms must preserve.
 The remaining decisions specify configuration, platforms, publication, operator
 isolation and validation. Development history belongs to Git; these documents
 form one current contract, with its rationale, failures and measured limits.
@@ -23,3 +23,5 @@ form one current contract, with its rationale, failures and measured limits.
 - [ADR 0013: Images, Native Layouts And Checked Publication](0013-label-based-image-entry.md)
 - [ADR 0014: Standalone Maintenance And Validation](0014-standalone-maintenance-and-validation.md)
 - [ADR 0015: CMake v1/v2 Projects And Offline Manifest Resolution](0015-cmake-build-system-adapters.md)
+- [ADR 0016: Canonical Build Projections](0016-canonical-build-projections.md)
+- [ADR 0017: Traceable Constants And Deterministic Derivation](0017-traceable-constants.md)

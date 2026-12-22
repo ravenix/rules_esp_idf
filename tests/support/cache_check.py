@@ -10,6 +10,8 @@ from tests.support.paths import esp_idf_module_root, esp_idf_bazel
 from tests.support.cache_graph import EspIdfGraph
 from tests.support.multi_chip_check import esp_idf_prepare as esp_idf_prepare_chips
 
+# Origin: tests/support/paths.py module-root/runfiles resolution.
+# Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
 
 
@@ -47,7 +49,6 @@ def esp_idf_check_unselected_archive(
         "CppCompile",
         "EspIdfArchive",
         "EspIdfConfig",
-        "EspIdfPreprocess",
         "EspIdfLink",
         "EspIdfLinker",
         "EspIdfImage",

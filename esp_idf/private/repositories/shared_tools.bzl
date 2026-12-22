@@ -57,6 +57,9 @@ def esp_idf_bind_toolset(ctx, name, request, compatible, registry):
         formats = [suffix for suffix in [".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".zip", ".tgz", ".tar"] if tool["archive"].endswith(suffix)]
         if not formats:
             fail("Unsupported tool archive name: " + tool["archive"])
+
+        # Twelve hex digits shorten the display/version name only. The complete
+        # SHA-256 remains both the acquisition check and repository cache identity.
         material = dict(name = tool["name"], version = tool["sha256"][:12], archive = "archive" + formats[0], url = [tool["url"]], sha256 = tool["sha256"], strip_container_dirs = tool["strip_container_dirs"])
         _esp_idf_declare(registry, repository, esp_idf_distribution_repository, tool = json.encode(material), compiler = key == compiler, host = request["host"])
         repositories[key] = repository

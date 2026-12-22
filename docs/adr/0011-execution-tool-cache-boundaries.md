@@ -141,6 +141,12 @@ Changing launcher/runfile implementations can invalidate image actions even when
 the SDK lock is unchanged.
 
 SDK execution registration emits labels without reading runtime installations.
+Standard compiler/archive bindings use a separate compiler-only entry and module
+library with the same interpreter, complete SDK packages and lock/release/host
+checks. Their tool role excludes CMake/Ninja but retains compiler/binutils and
+selected SDK extra tools. Configure/generator modules and templates do not enter
+that role. Custom bindings can retain their complete original closure.
+
 Configured action tools require a hermetic interpreter and validate SDK release and
 dependency host against the selected binding. There is no executable-only runtime
 override. Additional declared runtimes for the selected host can add analysis,

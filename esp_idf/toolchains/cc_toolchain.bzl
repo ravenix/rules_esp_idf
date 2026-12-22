@@ -7,6 +7,8 @@ load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
 load("//esp_idf/private/repositories:host_platforms.bzl", "esp_idf_host_platform")
 load("//esp_idf/toolchains:settings.bzl", "ESP_IDF_C_FLAGS", "ESP_IDF_LIBC", "ESP_IDF_MACHINE_FLAGS", "EspIdfMachineSettingInfo")
 
+# Origin: rules_cc cc/action_names.bzl ACTION_NAMES.
+# Rationale: Apply toolchain features to the four supported source compilation actions.
 _ESP_IDF_COMPILE = [
     ACTION_NAMES.c_compile,
     ACTION_NAMES.cpp_compile,

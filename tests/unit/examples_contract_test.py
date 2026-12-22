@@ -8,6 +8,8 @@ import tempfile
 from tests.support.paths import esp_idf_module_root
 
 
+# Origin: Generic examples/esp-idf fixture paths named below.
+# Rationale: Declared coverage selection; examples are not discovered from a consumer.
 ESP_IDF_EXAMPLES = (
     "get-started/hello_world",
     "storage/nvs/nvs_rw_value",

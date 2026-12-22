@@ -21,7 +21,7 @@ from pathlib import Path
 
 from esp_idf.private.common.serialization import esp_idf_digest, esp_idf_write_json
 from esp_idf.private.common.paths import esp_idf_expand
-from esp_idf.private.importer.common import EspIdfDiagnostics
+from esp_idf.private.importer.common import ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES, EspIdfDiagnostics
 from esp_idf.private.importer.component_catalog import esp_idf_catalog_solve
 from esp_idf.private.importer.component_manifest import esp_idf_catalog_environment
 from esp_idf.private.importer.harness import esp_idf_cmake_input_token, esp_idf_kconfig_directories
@@ -209,6 +209,7 @@ class EspIdfConfigureSession:
         seen = set()
         previous_signature = None
         self.managed = {"profiles": {"build": {}}, "roots": {}}
+        # Eight is a module convergence budget, not an SDK component-count cap.
         for attempt in range(8):
             preliminary = self.diagnostics.call(
                 "kconfig",
@@ -342,6 +343,7 @@ class EspIdfConfigureSession:
 
     def final(self, args):
         final_seen = set()
+        # Same bounded convergence policy as preliminary Kconfig/CMake selection.
         for final_attempt in range(8):
             args.work_dir = self.work / ("import-" + str(final_attempt))
             args.component = list(self.components.items())
@@ -439,10 +441,10 @@ class EspIdfConfigureSession:
             self.roots["$PROJECT_IMPORT"] = self.spec["project"]["root"]
         self.roots.update(
             {
-                "$PROJECT_NAME": self.profile["project_name"][:31]
+                "$PROJECT_NAME": self.profile["project_name"][:ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES - 1]
                 .replace("\\", "\\\\")
                 .replace('"', '\\"'),
-                "$PROJECT_VERSION": self.profile["project_version"][:31]
+                "$PROJECT_VERSION": self.profile["project_version"][:ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES - 1]
                 .replace("\\", "\\\\")
                 .replace('"', '\\"'),
             }
@@ -904,6 +906,8 @@ class EspIdfPlanningSession:
 
     def publish(self):
         # Only publish logical paths inside the archive tree; action sandboxes differ.
+        if self.spec.get("image_recipe"):
+            esp_idf_write_json(self.spec["image_recipe"], dict(schema=1, arguments=self.profile["image"]["arguments"]))
         esp_idf_write_json(
             self.spec["index"],
             dict(
@@ -922,7 +926,9 @@ class EspIdfPlanningSession:
                     else dict(item, internal=False)
                     for item in self.ordinary
                 ],
+                **({"opaque_link_inputs": True} if self.plan.opaque_link_inputs else {}),
                 linkopts=self.linkopts,
+                link_inputs=sorted({path for key in self.active for path in self.nodes[key].get("link_inputs", [])}),
                 **(
                     {
                         "fragments": list(
@@ -955,7 +961,7 @@ class EspIdfPlanningSession:
 
     def sdk_source(self, source, key, group, settings):
         path = esp_idf_expand(source, self.roots)
-        if source.startswith("$GEN/") and not Path(path).is_file():
+        if source.startswith("$GEN/") and path not in self.plan.files:
             raise ValueError("Generated source has no supported producer: " + source)
         return self.compile(
             path,
@@ -977,6 +983,7 @@ class EspIdfPlanningSession:
         ]
         for key in self.active:
             self.native_node(key)
+        self.plan.finish()
         self.publish()
 
 
@@ -1032,9 +1039,13 @@ class EspIdfLinkSession:
 
     def __init__(self, spec):
         self.spec = spec
-        _, profile, self.roots = esp_idf_load_model(spec)
+        if "link_profile" in spec:
+            profile, self.roots = spec["link_profile"], spec["execution_roots"]
+            os.environ.update(spec["tool_environment"])
+        else:
+            _, profile, self.roots = esp_idf_load_model(spec)
         tree = Path(spec["archives"])
-        self.index = json.loads(Path(spec["index"]).read_text())
+        self.index = spec["index_data"] if "index_data" in spec else json.loads(Path(spec["index"]).read_text())
         self.archives = {
             key: str(tree / path) for key, path in self.index["archives"].items()
         }
@@ -1192,14 +1203,22 @@ def esp_idf_link_action(spec):
 
 
 def esp_idf_artifact_action(spec):
-    model, profile, roots = esp_idf_load_model(spec)
+    os.environ.update(spec.get("tool_environment", {}))
+    if spec.get("recipe"):
+        recipe = json.loads(Path(spec["recipe"]).read_text())
+        if recipe.get("schema") != 1:
+            raise ValueError("Unsupported image conversion recipe")
+        arguments = recipe["arguments"]
+    else:
+        model, profile, roots = esp_idf_load_model(spec)
+        arguments = profile["image"]["arguments"]
     operation = spec["operation"]
     if operation == "image":
         tools._esp_idf_image(
             dict(
                 elf=spec["elf"],
                 output=spec["output"],
-                arguments=profile["image"]["arguments"],
+                arguments=arguments,
             )
         )
     else:

@@ -1471,8 +1471,9 @@ Providers carry data/File handles during analysis. Canonical UTF-8 JSON and logi
 root tokens belong at execution process/artifact boundaries, not an analysis-time
 JSON handoff chain. Recursively sorted dictionary keys preserve list order, Unicode
 and content-derived settings/member identities. Configuration support and archive
-indexes must be relocatable between action sandboxes. Whole models remain plan,
-link and artifact inputs; per-unit compiler recipes exclude unrelated model fields. See [serialization](../adr/0003-sdk-metadata-import.md#canonical-serialization),
+indexes must be relocatable between action sandboxes. Whole models remain planning
+inputs; link and image conversion consume their own canonical recipes. Per-unit
+compiler recipes exclude unrelated model fields. See [serialization](../adr/0003-sdk-metadata-import.md#canonical-serialization),
 [static linking](../adr/0004-ordinary-cc-dependencies.md#static-linking) and
 [target payloads](../adr/0011-execution-tool-cache-boundaries.md#target-payload-fingerprint).
 
@@ -1480,18 +1481,18 @@ link and artifact inputs; per-unit compiler recipes exclude unrelated model fiel
 
 | Change | Expected work and limits |
 |---|---|
-| Native source contents | Rerun planning and affected compiler/member archive actions; no configure from bodies alone |
+| Native source contents | Source indexing; equal directives/membership retain planners. Opted-in Linux C/C++ probes dependencies/configuration first; affected objects/archives follow actual output bytes. No configure from bodies alone. |
 | Native source membership/copts | Add/remove units or change owning recipes without renaming unrelated objects |
 | SDK/import source body | May rerun CMake/planning; unchanged projected recipes/inputs preserve unrelated objects |
-| Inactive branch File | May rerun planning; no inactive compiler/archive actions |
+| Inactive branch File | Source indexing; unchanged directives retain planning, no inactive compiler/archive actions |
 | Native producer recipe/data | Its connected generator closure and downstream consumers; unrelated recipes stay separate |
-| Model/configuration tree | Planning/link/artifact inputs; individual compilers consume projected recipes/configuration children |
-| Selected runtime/tools | Complete selected distributions remain inputs and may invalidate many compiler/archive actions |
+| Model/configuration tree | Planning/indexing inputs; compilation/link consume actual required configuration Files, image conversion consumes its argument recipe |
+| Selected runtime/tools | Complete selected role inputs remain; compiler/archive omit configure adapters and CMake/Ninja, retain full SDK Python packages and compiler/extra tools |
 | Owned link option/fragment | Affects linking; does not itself belong to unrelated compile recipes |
 | Application partition CSV | Owning Configure/layout, checks/packages and changed projected stages; not the independent facade bootloader Configure |
 | Separately declared embedded resource | Its assembly producer, consuming compiler units and downstream artifacts; conservative include scopes can also retain payload Files. SDK-backed resources remain SDK configure inputs. |
 | Native linker fragment | Linking and downstream artifacts; fragment contents are not Configure inputs. |
-| Effective sdkconfig.h | All units consuming that header, potentially most of the SDK |
+| Effective sdkconfig.h | Complete consuming compiler inputs; a changed header can invalidate every consuming translation unit, including changes to unused definitions. |
 | Project version or second image | Project metadata affects its consuming configs and actual settings/headers; different image owners have separate output trees |
 | Partition selector/package output_dir | Validation/publication changes preserve upstream image actions when their inputs remain equal |
 | Unselected-host inventory | No re-extraction of equal selected archives or renaming equal target compatibility |
@@ -1516,7 +1517,7 @@ and wheel checks share requirement parsing and distribution lookups within that
 process, without caching validation across workers. Complete custom toolsets can
 retain the JSON-only protocol, including plans without response Files and opaque
 driver trees. Only module-owned runtimes with the private response capability
-select the fast path; no public attribute/provider field or runtime label changes.
+select the fast path; existing public runtime labels and the legacy JSON protocol remain available.
 
 Compile progress names the actual source File owner. Generated tree children name
 the producing label and relative path; expansion creates no source target labels.
@@ -1524,14 +1525,26 @@ Recipe paths and logical root tokens are internal relocation identities, separat
 from these labels. `/IDF` and `/IDF_BUILD` compiler prefix maps preserve deterministic
 debug paths and resulting image behavior.
 
-Each compiler action receives only its own response files in addition to its
-existing recipe/source/header inputs. Archive response files preserve member order,
-including repeated members and empty archives. The invocation's exact original
-operation/recipe/output arguments and canonical JSON recipe bytes remain available
-for custom runtime compatibility. Complete selected tools/runtime remain inputs. Full models and source trees remain planning inputs. Source edits
-can therefore rerun planning without recompiling unrelated units. Header scopes
-can still over-invalidate, especially for macro includes. Full tool/runtime inputs
-can affect many units even when only part of the distribution is used.
+Compilers use original sources with complete bounded source/header/configuration
+inputs. There is no separate compiler-probing stage or image opt-in: fewer compiler
+starts did not establish a wall-time advantage over its preprocessing/filesystem
+costs. Effective `sdkconfig.h` changes can therefore rebuild every consuming unit.
+SDK/native indexing, stable planning and link/image projections apply automatically.
+[ADR 0016](../adr/0016-canonical-build-projections.md) describes the boundaries and
+remaining limits. Opaque compiler specs/responses/plugins retain complete native
+link inputs; no SDK-version or content-hash allowlist enables pruning.
+
+`EspIdfSdkSourceIndex` caches complete SDK/import metadata independently of
+configuration and native bodies. The closed `EspIdfSourceIndex` combines it with
+native/configuration/generated metadata for CompilePlan; it never rereads SDK
+bodies through that projection. Body-only edits rerun source indexing, preserving CompilePlan and
+GeneratorPlan when the index bytes remain equal. Input-set markers
+are factored so a distinct File is emitted once while each compiler retains the
+same union. Original bytes remain inputs to the actions that consume them.
+`EspIdfLinkPlan` projects native inputs and a thin recipe, falling back to all
+native Files for opaque options/scripts. SDK/import/configuration inputs remain
+complete. ELF/map tree children are published as the existing regular Files.
+Image conversion reads only its own arguments and ELF.
 
 Bazel controls compiler concurrency through `--jobs` and available local/remote
 resources, using its normal action resource estimates. Rules do not reserve custom
