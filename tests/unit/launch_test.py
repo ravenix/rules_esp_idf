@@ -47,6 +47,25 @@ def _esp_idf_expand(arguments):
 
 
 class EspIdfLaunchTest(unittest.TestCase):
+    @unittest.skipUnless(ESP_IDF_COMPILER, "requires an explicitly selected GCC")
+    def test_sdk_header_macro_paths_resolve_without_widening_include_search(self):
+        with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
+            Path("sdk").mkdir(); Path("src").mkdir()
+            Path("sdk/config.h").write_text("#define SELECTED_VALUE 7\n")
+            Path("src/unit.c").write_text('#include MBEDTLS_CONFIG_FILE\nint value=SELECTED_VALUE;\nconst char *scalar=DATA_PATH;\n')
+            spec = dict(compiler=ESP_IDF_COMPILER, output="objects/json.o", source="src/unit.c",
+                options=["-Werror"], includes=[], defines=['MBEDTLS_CONFIG_FILE="sdk/config.h"', 'DATA_PATH="sdk/config.h"'],
+                identity="SDK macro header", sdk="sdk", configuration="config", tool_environment={},
+                macro_files={"MBEDTLS_CONFIG_FILE": "sdk/config.h"})
+            launch.esp_idf_unit_action(spec)
+            self.assertIn(b"sdk/config.h", Path(spec["output"]).read_bytes())
+            before, after = launch.esp_idf_unit_arguments(dict(spec, output="objects/response.o"))
+            compilation.esp_idf_write_response("before.rsp", before)
+            compilation.esp_idf_write_response("after.rsp", after)
+            launch.esp_idf_response_action("build_unit", "objects/response.o", ESP_IDF_COMPILER,
+                ["before.rsp", "after.rsp"], {}, sorted(spec["macro_files"].items()))
+            self.assertEqual(Path("objects/json.o").read_bytes(), Path("objects/response.o").read_bytes())
+
     def test_response_quoting_and_nested_files(self):
         with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
             arguments = [

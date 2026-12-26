@@ -380,6 +380,34 @@ class EspIdfSourceInputsTest(unittest.TestCase):
             self.assertEqual(plan.textual.reads, 1)
             self.assertNotIn("config/textual_inputs.json", plan.files)
 
+    def test_macro_header_file_operands_keep_exact_declared_transitive_bindings(self):
+        contents = {"src/a.c": "#include MBEDTLS_CONFIG_FILE\n",
+                    "outside/config.h": '#include "detail.inc"\n',
+                    "outside/detail.inc": "#define VALUE 1\n", "outside/unused.h": "unused\n"}
+        with _esp_idf_workspace(contents):
+            Path("config").mkdir(); Path("generated").mkdir()
+            plan = EspIdfCompilePlan(dict(output="plan", directory="config", generated="generated",
+                files=list(contents), nodes={"app": dict(srcs=["src/a.c"])},
+                compiler="target-gcc", tool_environment={}, objects="objects"),
+                {"components": {}}, {"$IDF": "outside", "$GEN": "config"})
+            definition = 'MBEDTLS_CONFIG_FILE="outside/config.h"'
+            expected = {"outside/config.h", "outside/detail.inc"}
+            self.assertEqual(set(plan.inputs("src/a.c", [], [], [], defines=[definition])), expected)
+            for options in (["-D" + definition], ["-D", definition]):
+                self.assertEqual(set(plan.inputs("src/a.c", [], options, [])), expected)
+            self.assertEqual(plan.inputs("src/a.c", [], [], [], defines=['VERSION="outside/config.h"']), [])
+            self.assertEqual(plan.inputs("src/a.c", [], [], []), [])
+            plan.unit("src/a.c", [], [], [definition], "macro-header")
+            plan.finish()
+            actual = {str(file.relative_to(group)) for group in Path("plan/inputs").iterdir()
+                      for file in group.rglob("*") if file.is_file()}
+            self.assertEqual(actual - {"src/a.c"}, expected)
+            recipe = next(Path("plan/compile").rglob("*.json"))
+            self.assertEqual(json.loads(recipe.read_text())["macro_files"], {"MBEDTLS_CONFIG_FILE": "outside/config.h"})
+            self.assertEqual([str(path.relative_to(Path("plan/macro_files"))) for path in Path("plan/macro_files").rglob("config.h")],
+                [hashlib.sha256(b"macro-header").hexdigest() + "/MBEDTLS_CONFIG_FILE/outside/config.h"])
+            self.assertEqual(plan.inputs("src/a.c", [], ["-D" + definition, "-UMBEDTLS_CONFIG_FILE"], []), [])
+
     def test_macro_scope_reuse_does_not_leak_forced_inputs_between_contexts(self):
         contents = {
             "src/a.c": "#include HEADER\n",

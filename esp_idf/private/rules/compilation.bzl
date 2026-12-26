@@ -23,7 +23,7 @@ def _esp_idf_compile_inventory(input_directories, additional_inputs, owner):
             for file in directory.children:
                 files[file.path] = file
     plan = input_directories["plan"]
-    sets, bindings, sources, recipes, responses = {}, {}, {}, [], {}
+    sets, bindings, sources, recipes, responses, macro_files = {}, {}, {}, [], {}, {}
     for file in plan.children:
         relative = _esp_idf_relative(file, plan.directory)
         parts = relative.split("/", 2)
@@ -33,6 +33,9 @@ def _esp_idf_compile_inventory(input_directories, additional_inputs, owner):
             bindings.setdefault(parts[1], []).append(parts[2])
         elif parts[0] == "sources":
             sources[parts[1]] = _esp_idf_file(files, parts[2])
+        elif parts[0] == "macro_files":
+            name, _, path = parts[2].partition("/")
+            macro_files.setdefault(parts[1], []).append((name, _esp_idf_file(files, path)))
         elif parts[0] == "compile":
             recipes.append((parts[1], file))
         elif parts[0] == "arguments":
@@ -47,7 +50,7 @@ def _esp_idf_compile_inventory(input_directories, additional_inputs, owner):
             if file.path.startswith(prefix):
                 displays[file.path] = label + "[" + _esp_idf_relative(file, directory) + "]"
     input_sets = {key: depset(values) for key, values in sets.items()}
-    return struct(displays = displays, sources = sources, recipes = recipes, responses = responses, input_sets = input_sets, bindings = bindings)
+    return struct(displays = displays, sources = sources, recipes = recipes, responses = responses, input_sets = input_sets, bindings = bindings, macro_files = macro_files)
 
 def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_directories, tools, additional_inputs, additional_params):
     data = _esp_idf_compile_inventory(input_directories, additional_inputs, additional_params["label"])
@@ -57,6 +60,9 @@ def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_direct
         output = template_ctx.declare_file("objects/" + identity + "/" + basename, directory = output_directories["objects"])
         arguments = json.decode(additional_params["arguments"]) + ["esp_idf_build_unit", recipe.path, output.path]
         supports = []
+        operands = sorted(data.macro_files.get(identity, []))
+        for name, file in operands:
+            arguments += [name, file.path]
         role = "cxx" if source.extension.lower() in ("cc", "cpp", "cxx") else "cc"
 
         # Complete legacy toolsets may expose the distribution as a tree. Keep
@@ -66,7 +72,7 @@ def _esp_idf_compile_expansion(template_ctx, *, input_directories, output_direct
         template_ctx.run(
             executable = tools["python"],
             arguments = arguments,
-            inputs = depset([recipe, source] + supports, transitive = [data.input_sets[key] for key in data.bindings.get(identity, [])]),
+            inputs = depset([recipe, source] + supports + [file for _, file in operands], transitive = [data.input_sets[key] for key in data.bindings.get(identity, [])]),
             tools = [tools["runtime"], tools["distribution"]],
             outputs = [output],
             progress_message = "ESP-IDF compile " + data.displays[source.path] + " " + additional_params["label"],

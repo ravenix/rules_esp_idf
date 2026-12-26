@@ -33,7 +33,17 @@ canonical recipes expose selection to Starlark without decoding JSON in callback
 
 `EspIdfCompile` compiles original sources with the complete bounded declared
 source/header/configuration union. Forced and macro includes retain conservative
-bindings. A changed `sdkconfig.h` therefore invalidates its consuming units even
+bindings. The SDK's `MBEDTLS_CONFIG_FILE` and
+`TF_PSA_CRYPTO_USER_CONFIG_FILE` APIs bind exact declared SDK header operands and
+their indexed include closure, including headers outside every include directory.
+Projected per-unit markers pass these File operands to the existing compiler
+worker. The worker resolves them in its own execroot, preserving the SDK's
+absolute-header lookup semantics without widening include search paths, changing
+scalar macros, copying sources or reading recipes during action expansion.
+Portable recipes/responses retain lexical paths; JSON and response adapters apply
+the same worker transformation. No filesystem discovery or whole-SDK fallback is
+introduced. Separate definition/search contexts cannot share these extra bindings.
+A changed `sdkconfig.h` therefore invalidates its consuming units even
 when a definition is unused; this is an explicit remaining cache limit.
 
 GCC dependency/configuration probing is not part of this design. Fewer compiler

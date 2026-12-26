@@ -31,6 +31,13 @@ from .launch import (
 )
 
 
+# Origin: SDK components/mbedtls/esp_tee/esp_tee_mbedtls.cmake and mbedTLS's
+# set_config_files_compile_definitions API.
+# Rationale: these foreign macros are header File operands, not scalar strings.
+# Resolve their SDK paths at the worker without changing other macro values.
+_ESP_IDF_SDK_HEADER_MACROS = frozenset(("MBEDTLS_CONFIG_FILE", "TF_PSA_CRYPTO_USER_CONFIG_FILE"))
+
+
 @dataclass
 class EspIdfHeaderScope:
     """One ordered search context; dynamic closure remains action-local."""
@@ -148,17 +155,26 @@ class EspIdfCompilePlan:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
         os.close(descriptor)
 
-    def inputs(self, source, includes, options, candidates, split=False):
-        common, extra = self.resolve_inputs(source, includes, options, candidates)
+    def inputs(self, source, includes, options, candidates, split=False, defines=()):
+        common, extra = self.resolve_inputs(source, includes, options, candidates, defines)
         if split:
             return [sorted(common), sorted(extra)]
         return sorted((common | extra) - {source})
 
-    def search_inputs(self, includes, options):
+    def search_inputs(self, includes, options, defines=()):
         search, forced, response = list(includes), [], False
+        definitions = []
         iterator = iter(options)
         for option in iterator:
-            if option in ("-I", "-iquote", "-isystem", "-idirafter"):
+            if option == "-D":
+                definitions.append(next(iterator))
+            elif option.startswith("-D"):
+                definitions.append(option[2:])
+            elif option == "-U":
+                definitions.append(next(iterator) + "=")
+            elif option.startswith("-U"):
+                definitions.append(option[2:] + "=")
+            elif option in ("-I", "-iquote", "-isystem", "-idirafter"):
                 search.append(next(iterator))
             elif option.startswith(("-iquote", "-isystem", "-idirafter")):
                 prefix = next(value for value in ("-iquote", "-isystem", "-idirafter") if option.startswith(value))
@@ -175,7 +191,21 @@ class EspIdfCompilePlan:
                 response = True
             elif option.startswith(("-specs=", "--specs=")):
                 forced.append(option.split("=", 1)[1])
-        return search, forced, response
+        macro_files = {}
+        for definition in [*definitions, *defines]:
+            name, _, value = definition.partition("=")
+            macro_files.pop(name, None)
+            if len(value) >= 2 and (value[0], value[-1]) in (("\"", "\""), ("<", ">")):
+                value = value[1:-1]
+            # These SDK API macros name headers outside every -I scope.
+            # Match only a declared SDK File; scalar string definitions keep
+            # their original bindings and values.
+            if name in _ESP_IDF_SDK_HEADER_MACROS and value:
+                path = esp_idf_path(value)
+                if path in self.files and path.startswith(self.roots["$IDF"].rstrip("/") + "/"):
+                    macro_files[name] = path
+        forced += sorted(set(macro_files.values()))
+        return search, forced, response, macro_files
 
     def header_scope(self, parent, search, forced, candidates):
         scopes = set()
@@ -235,8 +265,8 @@ class EspIdfCompilePlan:
             frozenset(selected), frozenset(scopes), tuple(forced_files)
         )
 
-    def resolve_inputs(self, source, includes, options, candidates):
-        search, forced, response = self.search_inputs(includes, options)
+    def resolve_inputs(self, source, includes, options, candidates, defines=()):
+        search, forced, response, _ = self.search_inputs(includes, options, defines)
         key = (
             str(Path(source).parent),
             tuple(search),
@@ -276,7 +306,7 @@ class EspIdfCompilePlan:
         key = hashlib.sha256(identity.encode()).hexdigest()
         relative = "objects/" + key + "/" + Path(source).stem + ".o"
         bindings = []
-        for headers in self.resolve_inputs(source, includes, options, candidates):
+        for headers in self.resolve_inputs(source, includes, options, candidates, defines):
             self.opaque_link_inputs |= bool(headers.intersection(self.lto_files))
             if not headers:
                 continue
@@ -306,6 +336,11 @@ class EspIdfCompilePlan:
             configuration=self.roots["$GEN"],
             tool_environment=self.spec["tool_environment"],
         )
+        macro_files = self.search_inputs(includes, options, defines)[3]
+        if macro_files:
+            recipe["macro_files"] = macro_files
+            for name, path in sorted(macro_files.items()):
+                self.marker(self.output / "macro_files" / key / name / path)
         esp_idf_write_json(self.output / "compile" / key / (display + ".json"), recipe)
         output = str(Path(self.spec["objects"]) / relative)
         before, after = esp_idf_unit_arguments(dict(recipe, output=output), key)
