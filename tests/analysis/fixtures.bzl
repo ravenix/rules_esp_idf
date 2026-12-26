@@ -10,6 +10,6 @@ esp_idf_fixture_sdk = rule(implementation = _esp_idf_fixture_sdk_impl, attrs = {
 def _esp_idf_fixture_runtime_impl(ctx):
     runtime = struct(executable = ctx.file.tool, arguments = [ctx.file.lock.path], lock = ctx.file.lock, files = depset([ctx.file.tool, ctx.file.lock]))
     toolset = EspIdfToolsetInfo(compiler = ctx.file.tool, cmake = ctx.file.tool, ninja = ctx.file.tool, files = depset([ctx.file.tool]), environment = {}, host = "linux-amd64", contract = {})
-    return [platform_common.ToolchainInfo(python_metadata = {}, toolsets = {identity + "|" + chip: toolset for identity in ["fixture-sdk", "foreign-sdk"] for chip in ["fixture", "other"]}, imports = {"fixture-sdk": "fixture", "foreign-sdk": "fixture"}, runtimes = {"fixture-sdk": runtime, "foreign-sdk": runtime}, host = "linux-amd64", path_separator = ":")]
+    return [platform_common.ToolchainInfo(python_metadata = {}, toolsets = {identity + "|" + chip: toolset for identity in ["fixture-sdk", "foreign-sdk"] for chip in ["fixture", "other"]}, imports = {"fixture-sdk": "fixture", "foreign-sdk": "fixture"}, runtimes = {"fixture-sdk": runtime, "foreign-sdk": runtime}, security_runtimes = {"fixture-sdk": runtime, "foreign-sdk": runtime}, host = "linux-amd64", path_separator = ":")]
 
 esp_idf_fixture_runtime = rule(implementation = _esp_idf_fixture_runtime_impl, attrs = {"tool": attr.label(allow_single_file = True), "lock": attr.label(allow_single_file = True)})

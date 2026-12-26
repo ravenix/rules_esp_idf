@@ -10,6 +10,7 @@ load(":esp_idf_import_project.bzl", _esp_idf_import_project = "esp_idf_import_pr
 load(":esp_idf_package.bzl", _esp_idf_package = "esp_idf_package")
 load(":esp_idf_partition.bzl", _esp_idf_partition = "esp_idf_partition")
 load(":esp_idf_project.bzl", _esp_idf_project = "esp_idf_project")
+load(":esp_idf_signing_key.bzl", _esp_idf_signing_key = "esp_idf_signing_key")
 load(":kconfig.bzl", _esp_idf_kconfig = "esp_idf_kconfig")
 
 esp_idf_component = _esp_idf_component
@@ -23,3 +24,5 @@ esp_idf_package = _esp_idf_package
 esp_idf_partition = _esp_idf_partition
 esp_idf_project = _esp_idf_project
 esp_idf_kconfig = _esp_idf_kconfig
+
+esp_idf_signing_key = _esp_idf_signing_key

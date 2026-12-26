@@ -34,6 +34,7 @@ if __package__:
         esp_idf_write_model,
     )
     from .ninja import EspIdfPaths, esp_idf_sdk_owner
+    from .producers import esp_idf_digest_metadata_sentinel, esp_idf_verification_binding
     from .rendering import EspIdfTemplates
     from .managed_components import esp_idf_configure
 else:  # Direct repository-tool invocation.
@@ -59,6 +60,7 @@ else:  # Direct repository-tool invocation.
         esp_idf_write_model,
     )
     from ninja import EspIdfPaths, esp_idf_sdk_owner
+    from producers import esp_idf_digest_metadata_sentinel, esp_idf_verification_binding
     from rendering import EspIdfTemplates
     from managed_components import esp_idf_configure
 
@@ -247,6 +249,18 @@ class EspIdfImportSession:
         if self.project:
             self.roots["$PROJECT_IMPORT"] = self.source
             self.prepare_import_configuration()
+        self.signing_stub = None
+        if self.config.get("signing"):
+            # CMake's native bootloader checks existence, never key contents.
+            # Project only that declared fact into scratch. Productive security
+            # operations receive the actual File exclusively through BUILD.
+            self.signing_stub = self.work / ("signing-" + name) / self.config["signing"]["logical_name"]
+            self.signing_stub.parent.mkdir(parents=True, exist_ok=True)
+            self.signing_stub.touch()
+        self.digest_stub = None
+        if self.project:
+            resolved = json.loads((self.build / "config/sdkconfig.json").read_text())
+            self.digest_stub = esp_idf_digest_metadata_sentinel(resolved, self.config.get("signing"), self.build)
 
     def prepare_import_configuration(self):
         """Seed an imported project's SDKCONFIG solely from its own declared inputs."""
@@ -333,6 +347,14 @@ class EspIdfImportSession:
                 "-DCMAKE_PROJECT_INCLUDE="
                 + str(self.roots["$PROJECT"] / "project-hook.cmake"),
             ]
+        if self.signing_stub:
+            self.cmd.append("-DSECURE_BOOT_SIGNING_KEY=" + str(self.signing_stub))
+            if self.config["signing"].get("public_key"):
+                # Origin: bootloader_support's manual V1 verification branch
+                # inherits this CMake variable from the native parent project.
+                # Rationale: an independent bootloader receives the same declared
+                # public File without a parent build or private Configure input.
+                self.cmd.append("-DSECURE_BOOT_VERIFICATION_KEY=" + self.config["signing"]["public_key"])
 
     def configure_profile(self, name):
         self.log = self.build / "configure.log"
@@ -365,6 +387,8 @@ class EspIdfImportSession:
             )
         else:
             raise ValueError("Manifest/Kconfig configuration did not converge: " + name)
+        if self.digest_stub:
+            self.digest_stub.unlink(missing_ok=True)
         if result.returncode:
             self.diagnostics = self.log.read_text()
             errors = re.findall(r"CMake Error.*?(?=\n\n|\Z)", self.diagnostics, re.S)
@@ -382,6 +406,11 @@ class EspIdfImportSession:
             for token, owner in self.owners.items()
         }
         runtime_roots = dict(self.roots, **{"$GEN": self.build, "$PYTHON": Path(sys.executable), "$CMAKE": self.args.cmake.absolute()})
+        if self.config.get("signing"):
+            runtime_roots["$SIGNING_KEY"] = self.signing_stub
+            aliases["$SIGNING_KEY"] = self.source / self.config["signing"]["logical_name"]
+            if self.config["signing"].get("public_key"):
+                runtime_roots["$SIGNING_PUBLIC"] = Path(self.config["signing"]["public_key"])
         for source, relative in sorted(self.config.get("cmake_inputs", {}).items()):
             token = esp_idf_cmake_input_token(relative)
             runtime_roots[token] = Path(source)
@@ -395,6 +424,7 @@ class EspIdfImportSession:
             filename = "Kconfig" if roles[index] == "component" else "Kconfig.projbuild"
             aliases[parent_tokens[path.parent] + "/" + path.name] = self.component_view / ("project_kconfig_" + str(index)) / filename
         self.paths = EspIdfPaths(runtime_roots, aliases, self.owners)
+        self.paths.signing_version = self.config.get("signing", {}).get("version")
         self.description = json.loads(
             (self.build / "project_description.json").read_text()
         )
@@ -457,9 +487,13 @@ class EspIdfImportSession:
             ram_application=(
                 self.profiles[name]["config_values"].get("APP_BUILD_TYPE_RAM") is True
             ),
+            signing_version=self.config.get("signing", {}).get("version"),
+            signing_keys=[self.signing_stub, self.source / self.config["signing"]["logical_name"]] if self.config.get("signing") else (),
+            manual_digest_key=self.digest_stub,
         )
         self.profiles[name]["image"] = image_recipe
         self.profiles[name]["size_policy"] = size_policy
+        esp_idf_verification_binding(self.profiles[name]["config_values"], self.config.get("signing"), self.config.get("cmake_inputs", {}), size_policy)
         if self.paths.specs:
             self.profiles[name]["specs"] = dict(self.paths.specs)
         manifest_data = self.managed["profiles"].get(name, {}).get("manifests", {})

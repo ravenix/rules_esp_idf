@@ -5,6 +5,20 @@ load("@rules_python//python:defs.bzl", "py_library")
 package(default_visibility = ["//visibility:private"])
 
 py_library(
+    name = "security_sources",
+    srcs = [
+        "security.py",
+        "security_entry.py",
+    ],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":runtime_sources",
+        "//esp_idf/private/common:esp_idf_common",
+    ],
+)
+
+py_library(
     name = "tools_sources",
     srcs = [
         "build.py",
@@ -54,11 +68,59 @@ py_library(
 )
 
 py_library(
+    name = "encryption_policy_sources",
+    srcs = ["encryption_policy.py"],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+)
+
+py_library(
+    name = "encryption_command_sources",
+    srcs = [
+        "encryption_command.py",
+        "encryption_command_entry.py",
+    ],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":encryption_policy_sources",
+        ":runtime_sources",
+        ":security_sources",
+    ],
+)
+
+py_library(
     name = "flash_command_sources",
     srcs = ["flash_command.py"],
     imports = ["../../.."],
     visibility = ["//visibility:public"],
     deps = [
+        ":encryption_policy_sources",
+        ":provision_policy_sources",
+        ":runtime_sources",
+        "//esp_idf/private/common:esp_idf_common",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+py_library(
+    name = "provision_policy_sources",
+    srcs = ["provision_policy.py"],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = ["//esp_idf/private/common:esp_idf_common"],
+)
+
+py_library(
+    name = "provision_command_sources",
+    srcs = [
+        "provision_command.py",
+        "provision_command_entry.py",
+    ],
+    imports = ["../../.."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":flash_command_sources",
         ":runtime_sources",
         "@rules_python//python/runfiles",
     ],
@@ -68,7 +130,12 @@ exports_files(
     [
         "__init__.py",
         "checked_entry.py",
+        "security_entry.py",
+        "security.py",
         "flash_command.py",
+        "encryption_command.py",
+        "encryption_command_entry.py",
+        "encryption_policy.py",
         "compiler.py",
         "compiler_entry.py",
         "flash_command_entry.py",
@@ -78,6 +145,9 @@ exports_files(
         "linking.py",
         "kconfig_conditions.py",
         "publication.py",
+        "provision_command.py",
+        "provision_command_entry.py",
+        "provision_policy.py",
         "producers.py",
         "compilation.py",
         "entry.py",
@@ -98,6 +168,9 @@ filegroup(
         "compilation.py",
         "compiler.py",
         "compiler_entry.py",
+        "encryption_command.py",
+        "encryption_command_entry.py",
+        "encryption_policy.py",
         "entry.py",
         "flash_command.py",
         "flash_command_entry.py",
@@ -105,8 +178,13 @@ filegroup(
         "launch.py",
         "linking.py",
         "producers.py",
+        "provision_command.py",
+        "provision_command_entry.py",
+        "provision_policy.py",
         "publication.py",
         "runtime.py",
+        "security.py",
+        "security_entry.py",
         "source_index.py",
         "tools.py",
     ],

@@ -6,6 +6,8 @@ exports_files(
     [
         "common.bzl",
         "flash.bzl",
+        "encrypt.bzl",
+        "provision.bzl",
         "settings.bzl",
         "BUILD.bazel",
     ],
@@ -17,7 +19,9 @@ filegroup(
     srcs = [
         "BUILD.bazel",
         "common.bzl",
+        "encrypt.bzl",
         "flash.bzl",
+        "provision.bzl",
         "settings.bzl",
     ],
     visibility = ["//visibility:public"],

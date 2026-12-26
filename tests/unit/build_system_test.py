@@ -996,6 +996,54 @@ class EspIdfTemplateTest(unittest.TestCase):
 
 
 class EspIdfProjectArtifactTest(unittest.TestCase):
+    def test_manual_v1_digest_metadata_is_exact_and_requires_a_local_binding(self):
+        import shlex
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            snapshot = self.snapshot(root, ["elf2image"], ["bootloader", "0x1000"])
+            key = root / "private.pem"
+            derived = root / "secure-bootloader-key-256.bin"
+            digest = shlex.join(["python", "-m", "espsecure", "digest-secure-bootloader", "--keyfile", str(derived),
+                                 "-o", str(root / "bootloader-digest.bin"), str(root / "arbitrary.bin")])
+            snapshot.edges.append(dict(rule="CUSTOM_COMMAND", outputs=[str(root / "bootloader-digest.bin")], variables={"COMMAND": digest}))
+            kwargs = dict(signing_version=1, signing_keys=[key])
+            with self.assertRaisesRegex(ValueError, "undeclared derived hardware key"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, **kwargs)
+            image, policy = build_system.esp_idf_artifact_recipes(root, snapshot, manual_digest_key=derived, **kwargs)
+            self.assertEqual(image, dict(arguments=["elf2image"]))
+            self.assertEqual(policy["type"], "flash_region")
+            with self.assertRaisesRegex(ValueError, "undeclared derived hardware key"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, manual_digest_key=root / "other.bin", **kwargs)
+            for invalid in (dict(signing_version=2, signing_keys=[key]), dict(signing_version=1, signing_keys=[])):
+                with self.assertRaisesRegex(ValueError, "requires a declared V1 key"):
+                    build_system.esp_idf_artifact_recipes(root, snapshot, manual_digest_key=derived, **invalid)
+            with self.assertRaisesRegex(ValueError, "inside the build tree"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, manual_digest_key=root.parent / "outside.bin", **kwargs)
+
+    def test_native_signature_is_explicit_and_preserves_unsigned_conversion(self):
+        import shlex
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            snapshot = self.snapshot(root, ["elf2image"], ["bootloader", "0x1000"])
+            key = root / "private.pem"
+            signature = shlex.join(["python", "-m", "espsecure", "sign-data", "--version", "2", "--keyfile", str(key),
+                                    "-o", str(root / "signed.bin"), str(root / "arbitrary.bin")])
+            snapshot.edges.append(dict(rule="CUSTOM_COMMAND", outputs=[str(root / ".signed_bin_timestamp")], variables={"COMMAND": signature}))
+            image, policy = build_system.esp_idf_artifact_recipes(root, snapshot, signing_version=2, signing_keys=[key])
+            self.assertEqual(image["arguments"], ["elf2image"])
+            self.assertEqual(image["signature"], dict(version=2, output="signed.bin"))
+            self.assertEqual(policy["type"], "flash_region")
+            # The SDK bootloader may check only its final signed output.
+            snapshot.edges[1]["variables"]["COMMAND"] = snapshot.edges[1]["variables"]["COMMAND"].replace("arbitrary.bin", "signed.bin")
+            self.assertEqual(build_system.esp_idf_artifact_recipes(root, snapshot, signing_version=2, signing_keys=[key])[1], policy)
+            with self.assertRaisesRegex(ValueError, "undeclared signing key"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, signing_version=2, signing_keys=[root / "another.pem"])
+            snapshot.edges[-1]["variables"]["COMMAND"] = signature.replace("sign-data", "sign-data --hsm")
+            with self.assertRaisesRegex(ValueError, "Unsupported native signature option"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, signing_version=2, signing_keys=[key])
+
     def snapshot(self, root, arguments, check, *, command_prefix=None):
         from types import SimpleNamespace
 

@@ -1,0 +1,106 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_image", "esp_idf_package", "esp_idf_partition", "esp_idf_project", "esp_idf_signing_key")
+
+esp_idf_signing_key(
+    name = "release",
+    key = "release.pem",
+    logical_name = "release.pem",
+    sdk = "@example_sdk//:sdk",
+    version = 2,
+)
+
+esp_idf_component(
+    name = "main",
+    srcs = ["@esp_idf_example_sources//:examples/get-started/hello_world/main/hello_world_main.c"],
+    deps = [
+        "@example_sdk//components:esp_driver_uart",
+        "@example_sdk//components:esp_driver_usb_serial_jtag",
+        "@example_sdk//components:spi_flash",
+        "@example_sdk//components:vfs",
+    ],
+)
+
+esp_idf_project(
+    name = "project",
+    cmake_inputs = ["partitions.csv"],
+    project_name = "signed_artifacts",
+    project_version = "1",
+    deps = [":main"],
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v1",
+    defaults = ["sdkconfig.defaults"],
+    project = ":project",
+    sdk = "@example_sdk//:sdk",
+    signing_key = ":release",
+)
+
+esp_idf_config(
+    name = "boot_configuration",
+    build_system = "v1",
+    defaults = ["sdkconfig.defaults"],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+    signing_key = ":release",
+)
+
+esp_idf_image(
+    name = "ota_payload",
+    chip = "esp32c5",
+    config = ":configuration",
+    signing_keys = [":release"],
+)
+
+esp_idf_image(
+    name = "signed_boot",
+    chip = "esp32c5",
+    config = ":boot_configuration",
+    signing_keys = [":release"],
+)
+
+esp_idf_partition(
+    name = "app",
+    image = ":ota_payload",
+    partition = "factory",
+)
+
+esp_idf_partition(
+    name = "boot",
+    image = ":signed_boot",
+    layout = ":ota_payload",
+    partition = "bootloader",
+)
+
+esp_idf_partition(
+    name = "data",
+    src = "payload.txt",
+    layout = ":ota_payload",
+    partition = "storage",
+    signing_keys = [":release"],
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":app",
+        ":boot",
+        ":data",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        ".gitignore",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+        "partitions.csv",
+        "payload.txt",
+        "sdkconfig.defaults",
+    ],
+    visibility = ["//visibility:public"],
+)

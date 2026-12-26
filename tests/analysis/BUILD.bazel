@@ -1,5 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_dependency_group", "esp_idf_embed", "esp_idf_image", "esp_idf_import_component", "esp_idf_import_project", "esp_idf_kconfig", "esp_idf_package", "esp_idf_partition", "esp_idf_project")
+load("//esp_idf:defs.bzl", "esp_idf_component", "esp_idf_config", "esp_idf_dependency_group", "esp_idf_embed", "esp_idf_image", "esp_idf_import_component", "esp_idf_import_project", "esp_idf_kconfig", "esp_idf_package", "esp_idf_partition", "esp_idf_project", "esp_idf_signing_key")
 
 # Tests select one SDK-owned local flash capability.
 # buildifier: disable=bzl-visibility
@@ -12,6 +12,7 @@ load("//esp_idf/private/rules:catalogs.bzl", "esp_idf_component_catalog")
 # Production operator boundary is exercised by SDK-free analysis fixtures.
 # buildifier: disable=bzl-visibility
 load("//esp_idf/private/rules:flash_runtime.bzl", "esp_idf_local_flash_runtime")
+load(":security_test.bzl", "esp_idf_data_reuse_test", "esp_idf_integrated_signing_test", "esp_idf_invalid_signing_test")
 
 # buildifier: disable=bzl-visibility
 
@@ -712,22 +713,157 @@ esp_idf_invalid_defaults_test(
     target_under_test = ":invalid_defaults",
 )
 
+esp_idf_signing_key(
+    name = "signing_key",
+    key = "signing-key-input.txt",
+    logical_name = "release.pem",
+    sdk = ":sdk",
+    version = 2,
+)
+
+esp_idf_image(
+    name = "signed_image",
+    chip = "fixture",
+    config = ":configuration",
+    signing_keys = [":signing_key"],
+)
+
+esp_idf_partition(
+    name = "signed_data",
+    src = "native.c",
+    layout = ":signed_image",
+    partition = "storage",
+    signing_keys = [":signing_key"],
+)
+
+esp_idf_partition(
+    name = "reused_data",
+    src = ":signed_data",
+    layout = ":signed_image",
+    partition = "backup",
+)
+
+esp_idf_integrated_signing_test(
+    name = "integrated_image_test",
+    target_under_test = ":signed_image",
+)
+
+esp_idf_integrated_signing_test(
+    name = "integrated_data_test",
+    target_under_test = ":signed_data",
+)
+
+esp_idf_data_reuse_test(
+    name = "data_reuse_test",
+    target_under_test = ":reused_data",
+)
+
+esp_idf_signing_key(
+    name = "other_signing_key",
+    key = "signing-key-other-input.txt",
+    logical_name = "other.pem",
+    sdk = ":sdk",
+    version = 2,
+)
+
+esp_idf_signing_key(
+    name = "foreign_signing_key",
+    key = "signing-key-other-input.txt",
+    logical_name = "other.pem",
+    sdk = ":foreign_sdk",
+    version = 2,
+)
+
+esp_idf_image(
+    name = "multi_signed_image",
+    chip = "fixture",
+    config = ":configuration",
+    signing_keys = [
+        ":signing_key",
+        ":other_signing_key",
+    ],
+)
+
+esp_idf_image(
+    name = "foreign_key_image",
+    chip = "fixture",
+    config = ":configuration",
+    signing_keys = [":foreign_signing_key"],
+)
+
+esp_idf_partition(
+    name = "double_signed_data",
+    src = ":signed_data",
+    layout = ":signed_image",
+    partition = "storage",
+    signing_keys = [":signing_key"],
+)
+
+esp_idf_partition(
+    name = "signed_image_placement",
+    image = ":signed_image",
+    partition = "factory",
+    signing_keys = [":signing_key"],
+)
+
+esp_idf_integrated_signing_test(
+    name = "multi_signing_test",
+    target_under_test = ":multi_signed_image",
+)
+
+esp_idf_invalid_signing_test(
+    name = "double_signing_test",
+    diagnostic = "Artifact is already signed",
+    target_under_test = ":double_signed_data",
+)
+
+esp_idf_invalid_signing_test(
+    name = "image_placement_signing_test",
+    diagnostic = "Image signing belongs to esp_idf_image",
+    target_under_test = ":signed_image_placement",
+)
+
+esp_idf_invalid_signing_test(
+    name = "foreign_key_signing_test",
+    diagnostic = "Signing key binding belongs to a different SDK",
+    target_under_test = ":foreign_key_image",
+)
+
+esp_idf_image(
+    name = "signed_variant",
+    base = ":image",
+    chip = "fixture",
+    signing_keys = [":signing_key"],
+)
+
+esp_idf_integrated_signing_test(
+    name = "image_variant_test",
+    target_under_test = ":signed_variant",
+)
+
 test_suite(
     name = "esp_idf_analysis_tests",
     tests = [
         ":cmake_input_files_test",
         ":cmake_input_path_test",
         ":configuration_test",
+        ":data_reuse_test",
         ":data_table_test",
         ":declaration_test",
         ":dependency_group_test",
+        ":double_signing_test",
         ":flash_command_test",
         ":flash_configuration_test",
+        ":foreign_key_signing_test",
         ":image_actions_test",
+        ":image_placement_signing_test",
         ":image_test",
+        ":image_variant_test",
         ":import_project_test",
         ":import_references_test",
         ":independent_config_test",
+        ":integrated_data_test",
+        ":integrated_image_test",
         ":invalid_chip_package_test",
         ":invalid_condition_test",
         ":invalid_data_table_test",
@@ -738,6 +874,7 @@ test_suite(
         ":missing_flash_package_test",
         ":missing_flash_port_test",
         ":missing_layout_test",
+        ":multi_signing_test",
         ":native_inputs_test",
         ":native_resources_test",
         ":native_version_missing_test",

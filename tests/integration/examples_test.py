@@ -15,6 +15,14 @@ import tempfile
 from tests.support.paths import esp_idf_bazel
 
 
+# Origin: Standalone publication examples added for the security/storage API.
+# Rationale: Their output contracts contain several binaries rather than one ELF.
+ESP_IDF_PUBLICATION_EXAMPLES = (
+    "storage/filesystem_images",
+    "security/signed_artifacts",
+)
+
+
 # Origin: Generic examples/esp-idf fixture paths named below.
 # Rationale: Declared coverage selection; examples are not discovered from a consumer.
 ESP_IDF_EXAMPLES = (
@@ -27,7 +35,7 @@ ESP_IDF_EXAMPLES = (
     "build_system/cmake/multi_config",
     "build_system/cmakev2/features/conditional_component",
     "build_system/cmake/plugins",
-)
+) + ESP_IDF_PUBLICATION_EXAMPLES
 
 
 def esp_idf_example_artifact(project, target, suffix):
@@ -265,7 +273,11 @@ def esp_idf_examples_main():
                     "Example must have one explicit rules selection: " + example
                 )
             module.write_text(declaration)
-            targets = ["//:package"]
+            if signed:
+                from esp_idf.private.runtime.security import esp_idf_secure
+                esp_idf_secure(["generate-signing-key", "--version", "2", str(project / "release.pem")])
+                esp_idf_secure(["extract-public-key", "--version", "2", "--keyfile", str(project / "release.pem"), str(root / "verification.pem")])
+            targets = ["//:images" if example == "storage/filesystem_images" else "//:package"]
             if example.endswith("multi_config"):
                 targets += ["//:production_image"]
             if example.endswith("conditional_component"):
@@ -351,10 +363,33 @@ def esp_idf_examples_main():
                     raise AssertionError(
                         "Unchanged build executed spawns: " + repr(counts)
                     )
-                binary = esp_idf_example_artifact(project, "image", ".bin")
+                if example in ESP_IDF_PUBLICATION_EXAMPLES:
+                    if example == "storage/filesystem_images":
+                        directory = project / "bazel-bin/_esp_idf_internal/configuration/native_publication"
+                        binaries = sorted(directory.rglob("*.bin"))
+                        if len(binaries) != 3:
+                            raise AssertionError("Expected SPIFFS, raw FATFS and wear-levelled FATFS images")
+                    else:
+                        directory = project / "bazel-bin/package"
+                        binaries = sorted(directory.rglob("*.bin"))
+                        names = {path.name for path in binaries}
+                        required = {"app.bin", "boot.bin", "data.bin"} if example.endswith("signed_artifacts") else {"app.bin", "boot.bin", "tee.bin"}
+                        if not required <= names:
+                            raise AssertionError("Missing published executable/data files: " + repr(names))
+                        if signed:
+                            for binary_name in required:
+                                esp_idf_secure(["verify-signature", "--version", "2", "--keyfile", str(root / "verification.pem"), str(directory / binary_name)])
+                    hashes = {str(path.relative_to(directory)): hashlib.sha256(path.read_bytes()).hexdigest() for path in binaries}
+                    if not hashes or any(path.stat().st_size == 0 for path in binaries):
+                        raise AssertionError("Empty example publication")
+                    report.setdefault("published_sha256", {})[stage] = hashes
+                    digest = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+                else:
+                    binary = esp_idf_example_artifact(project, "image", ".bin")
+                    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
                 records = esp_idf_local_spawns(profile)
                 report.setdefault("local_spawns", {})[stage] = records
-                return hashlib.sha256(binary.read_bytes()).hexdigest(), records
+                return digest, records
 
             report["status"] = "running"
             (reports / (name + ".json")).write_text(json.dumps(report, indent=2) + "\n")
@@ -364,7 +399,8 @@ def esp_idf_examples_main():
                     outputs[stage], _ = esp_idf_run(stage)
                 if outputs["first"] != outputs["unchanged"]:
                     raise AssertionError("Unchanged example image differs")
-                esp_idf_example_elf(project, example)
+                if example not in ESP_IDF_PUBLICATION_EXAMPLES:
+                    esp_idf_example_elf(project, example)
                 if example.endswith("conditional_component"):
                     disabled = esp_idf_example_artifact(
                         project, "disabled_image", ".elf"

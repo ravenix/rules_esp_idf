@@ -5,7 +5,7 @@ import os
 from pathlib import Path, PurePosixPath
 
 
-def esp_idf_flash_command(manifest, port, resolver=None):
+def esp_idf_flash_command(manifest, port, resolver=None, encrypted=False, provision=False):
     """Resolve a prepared package and use its explicitly bound operator port."""
     if not isinstance(port, str) or not port.strip():
         raise ValueError("Select a serial port with --@rules_esp_idf//tools:port=<port>")
@@ -24,6 +24,12 @@ def esp_idf_flash_command(manifest, port, resolver=None):
         return path
 
     data = json.loads(Path(esp_idf_locate(manifest)).read_text(encoding="utf-8"))
+    provisioning = data.get("security_provisioning")
+    if provisioning or provision:
+        from esp_idf.private.runtime.provision_policy import esp_idf_check_provisioning_files
+        provisioning = esp_idf_check_provisioning_files(manifest, data, resolver)
+        if (provisioning["workflow"] == "bootstrap") != provision or (provision and encrypted):
+            raise ValueError("One-time V1 bootstrap requires the dedicated provision-v1 command")
     extra = data["extra_esptool_args"]
     command = [
         "--chip",
@@ -38,17 +44,39 @@ def esp_idf_flash_command(manifest, port, resolver=None):
     if not extra["stub"]:
         command.append("--no-stub")
     command += ["write-flash", *data["write_flash_args"]]
+    policy = None
+    if encrypted:
+        from esp_idf.private.runtime.encryption_policy import esp_idf_encryption_policy
+        policy = esp_idf_encryption_policy(data)
+        if policy["mode"] != "development":
+            raise ValueError("Encrypted download requires the SDK development policy")
     root = PurePosixPath(manifest).parent
+    plain_files, encrypted_files = [], []
     for offset, filename in sorted(
         data["flash_files"].items(), key=lambda item: int(item[0], 0)
     ):
-        command += [offset, esp_idf_locate(str(root / filename))]
+        path = esp_idf_locate(str(root / filename))
+        if policy:
+            from esp_idf.private.common.serialization import esp_idf_file_digest
+            if esp_idf_file_digest(path) != policy["sha256"][offset]:
+                raise ValueError("Flash input differs from its checked package")
+        destination = encrypted_files if policy and offset in policy["encrypt_offsets"] else plain_files
+        destination += [offset, path]
+    command += plain_files
+    if encrypted_files:
+        command += ["--encrypt-files", *encrypted_files]
 
     # Import only after arguments and all image files have been resolved.
     from esptool import main as esptool_main
     from esp_idf.private.runtime.runtime import esp_idf_esptool_arguments
 
-    esptool_main(esp_idf_esptool_arguments(command))
+    arguments = esp_idf_esptool_arguments(command)
+    if provisioning:
+        from esp_idf.private.runtime.provision_policy import esp_idf_preflight_v1_device
+        with esp_idf_preflight_v1_device(port, provision, bool(data.get("flash_encryption"))) as esp:
+            esptool_main(arguments, esp=esp)
+    else:
+        esptool_main(arguments)
 
 
 def esp_idf_run_flash_command(arguments, resolver=None):
@@ -79,4 +107,4 @@ def esp_idf_run_flash_command(arguments, resolver=None):
     ):
         raise ValueError("Invalid flash package binding")
     esp_idf_check_runtime(binding["lock_runfile"], binding["python_version"])
-    esp_idf_flash_command(binding["manifest"], port, resolver=resolver)
+    esp_idf_flash_command(binding["manifest"], port, resolver=resolver, encrypted=os.environ.get("RULES_ESP_IDF_ENCRYPTED_FLASH") == "1")

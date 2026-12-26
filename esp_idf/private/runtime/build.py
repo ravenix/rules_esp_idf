@@ -302,6 +302,10 @@ class EspIdfConfigureSession:
             project_scope=self.spec["project_scope"],
             project_directory=self.spec["project_directory"],
         )
+        if self.spec.get("signing"):
+            config["signing"] = dict(self.spec["signing"])
+            if config["signing"].get("public_key"):
+                config["signing"]["public_key"] = str(Path(config["signing"]["public_key"]).absolute())
         args = argparse.Namespace(
             repo=self.sdk,
             requirements=Path(self.spec["requirements"]),
@@ -439,6 +443,8 @@ class EspIdfConfigureSession:
         self.roots.update({esp_idf_cmake_input_token(resource["path"]): source for source, resource in self.spec.get("cmake_resources", {}).items()})
         if self.spec.get("project"):
             self.roots["$PROJECT_IMPORT"] = self.spec["project"]["root"]
+        if self.spec.get("signing", {}).get("public_key"):
+            self.roots["$SIGNING_PUBLIC"] = self.spec["signing"]["public_key"]
         self.roots.update(
             {
                 "$PROJECT_NAME": self.profile["project_name"][:ESP_IDF_APP_DESCRIPTOR_TEXT_BYTES - 1]

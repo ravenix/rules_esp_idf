@@ -3,6 +3,33 @@ load(":starlark_test.bzl", "esp_idf_component_inputs_test", "esp_idf_host_unit_t
 
 package(default_visibility = ["//visibility:public"])
 
+py_test(
+    name = "esp_idf_provision_test",
+    srcs = ["provision_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "provision_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/runtime:provision_command_sources",
+        "//esp_idf/private/runtime:provision_policy_sources",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_security_test",
+    srcs = ["security_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
 esp_idf_kconfig_fixture(name = "kconfig_programs")
 
 py_test(
@@ -206,6 +233,7 @@ exports_files(
         "build_system_test.py",
         "build_execution_test.py",
         "publication_test.py",
+        "provision_test.py",
         "producers_test.py",
         "launch_test.py",
         "kconfig_conditions_test.py",
@@ -214,6 +242,8 @@ exports_files(
         "execution_contract_test.py",
         "host_tools_test.py",
         "runtime_test.py",
+        "security_test.py",
+        "encryption_test.py",
         "starlark_test.bzl",
         "sdk_contract_test.py",
         "structure_test.py",
@@ -234,6 +264,7 @@ filegroup(
         "build_system_test.py",
         "cache_graph_test.py",
         "component_catalog_test.py",
+        "encryption_test.py",
         "examples_contract_test.py",
         "execution_contract_test.py",
         "host_tools_test.py",
@@ -243,9 +274,11 @@ filegroup(
         "managed_components_test.py",
         "managed_inputs_test.py",
         "producers_test.py",
+        "provision_test.py",
         "publication_test.py",
         "runtime_test.py",
         "sdk_contract_test.py",
+        "security_test.py",
         "source_inputs_test.py",
         "starlark_test.bzl",
         "structure_test.py",
@@ -338,7 +371,10 @@ py_test(
     legacy_create_init = False,
     main = "publication_test.py",
     python_version = "3.12",
-    deps = ["//esp_idf/private/runtime:tools_sources"],
+    deps = [
+        "//esp_idf/private/runtime:tools_sources",
+        "@esp_idf_runtime//:flash",
+    ],
 )
 
 py_test(
@@ -355,6 +391,7 @@ py_test(
         "//examples/esp-idf/cxx/exceptions:esp_idf_sources",
         "//examples/esp-idf/get-started/hello_world:esp_idf_sources",
         "//examples/esp-idf/protocols/http_server/file_serving:esp_idf_sources",
+        "//examples/esp-idf/security/signed_artifacts:esp_idf_sources",
         "//examples/esp-idf/storage/filesystem_images:esp_idf_sources",
         "//examples/esp-idf/storage/nvs/nvs_rw_value:esp_idf_sources",
         "//examples/esp-idf/system/ota/native_ota_example:esp_idf_sources",
@@ -391,5 +428,19 @@ py_test(
     deps = [
         "//tests/support:esp_idf_support",
         "@rules_esp_idf_test_deps//packaging",
+    ],
+)
+
+py_test(
+    name = "esp_idf_encryption_test",
+    srcs = ["encryption_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "encryption_test.py",
+    python_version = "3.12",
+    deps = [
+        "//esp_idf/private/runtime:encryption_command_sources",
+        "//esp_idf/private/runtime:security_sources",
+        "@esp_idf_runtime//:flash",
     ],
 )

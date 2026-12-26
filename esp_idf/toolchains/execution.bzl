@@ -27,7 +27,7 @@ esp_idf_runtime_tools = rule(implementation = _esp_idf_runtime_impl, attrs = {
 })
 
 def _esp_idf_execution_impl(ctx):
-    runtimes, response_runtimes, compiler_runtimes = {}, {}, {}
+    runtimes, response_runtimes, compiler_runtimes, security_runtimes = {}, {}, {}, {}
     for target, key in ctx.attr.runtimes.items():
         runtime = target[EspIdfRuntimeToolsInfo]
         if runtime.host != ctx.attr.host:
@@ -37,6 +37,8 @@ def _esp_idf_execution_impl(ctx):
             response_runtimes[key] = True
             support = target[EspIdfResponseLaunchInfo]
             compiler_runtimes[key] = support.compiler
+            if getattr(support, "security", None):
+                security_runtimes[key] = support.security
     toolsets, all_toolsets, contracts = {}, {}, {}
     for target, key in ctx.attr.toolsets.items():
         tools = target[EspIdfToolsetInfo]
@@ -46,7 +48,7 @@ def _esp_idf_execution_impl(ctx):
         all_toolsets.setdefault(key, {})[tools.host] = tools
         if tools.host == ctx.attr.host:
             toolsets[key] = tools
-    return [platform_common.ToolchainInfo(toolsets = toolsets, all_toolsets = all_toolsets, imports = ctx.attr.imports, python_metadata = ctx.attr.python_metadata, runtimes = runtimes, response_runtimes = response_runtimes, compiler_runtimes = compiler_runtimes, host = ctx.attr.host, path_separator = esp_idf_host_platform(ctx.attr.host).path_separator)]
+    return [platform_common.ToolchainInfo(toolsets = toolsets, all_toolsets = all_toolsets, imports = ctx.attr.imports, python_metadata = ctx.attr.python_metadata, runtimes = runtimes, response_runtimes = response_runtimes, compiler_runtimes = compiler_runtimes, security_runtimes = security_runtimes, host = ctx.attr.host, path_separator = esp_idf_host_platform(ctx.attr.host).path_separator)]
 
 esp_idf_execution_tools = rule(implementation = _esp_idf_execution_impl, attrs = {
     "host": attr.string(mandatory = True, doc = "ESP-IDF executable-host identifier, including ARM floating-point ABI."),

@@ -34,7 +34,7 @@ class EspIdfPublicationTest(unittest.TestCase):
             partitions_sha256="csv", binary_sha256="pending",
         )
         self.write("table.json", self.table)
-        self.write("app.json", dict(profiles=dict(build=dict(config_values=self.settings, size_policy=dict(type="app_partition")))))
+        self.write("app.json", dict(profiles=dict(build=dict(config_values=dict(self.settings, SECURE_SIGNED_APPS_RSA_SCHEME=True), size_policy=dict(type="app_partition")))))
         self.write("boot.json", dict(profiles=dict(build=dict(config_values=self.settings, size_policy=dict(type="flash_region", offset=8192, limit=24576)))))
         for name in ("app.bin", "boot.bin", "table.bin", "data.bin"):
             (self.root / name).write_bytes(name.encode())
@@ -56,7 +56,7 @@ class EspIdfPublicationTest(unittest.TestCase):
         (self.root / "table.bin").write_bytes(b"table")
         return stack
 
-    def partition_binding(self, name, partition="", model=None):
+    def partition_binding(self, name, partition="", model=None, security=None):
         source = "boot.bin" if partition == "bootloader" else "app.bin" if model else "data.bin"
         spec = dict(
             table_model=str(self.root / "app.json"), table_binary=str(self.root / "table.bin"),
@@ -71,6 +71,8 @@ class EspIdfPublicationTest(unittest.TestCase):
             check = self.compatibility_spec(model, name)
             publication.esp_idf_publication_action(check)
             spec.update(compatibility=check["output"], native=check["native"])
+        if security:
+            spec["security"] = security
         publication.esp_idf_publication_action(spec)
         return spec
 
@@ -83,8 +85,8 @@ class EspIdfPublicationTest(unittest.TestCase):
             sdk_identity="sdk", release="release", table=str(self.root / "table.json"),
             table_binary=str(self.root / "table.bin"), output=str(self.root / (name + ".compatibility.json")))
 
-    def package(self, partitions, native=()):
-        spec = dict(operation="package", table=str(self.root / "table.json"), table_binary=str(self.root / "table.bin"), table_name="table", partitions=partitions, native_sources=list(native), native_output=str(self.root / "published/native"), output=str(self.root / "flasher_args.json"))
+    def package(self, partitions, native=(), **options):
+        spec = dict(operation="package", table=str(self.root / "table.json"), table_binary=str(self.root / "table.bin"), table_name="table", partitions=partitions, native_sources=list(native), native_output=str(self.root / "published/native"), output=str(self.root / "flasher_args.json"), **options)
         publication.esp_idf_publication_action(spec)
         return json.loads(Path(spec["output"]).read_text())
 
@@ -100,6 +102,184 @@ class EspIdfPublicationTest(unittest.TestCase):
         original = (self.root / "flasher_args.json").read_bytes()
         self.package([app, data, ota])
         self.assertEqual(original, (self.root / "flasher_args.json").read_bytes())
+
+    def signature_evidence(self, name, source="app.bin", kind="image", public=b"public verification key"):
+        key = self.root / (name + ".public.bin")
+        key.write_bytes(public)
+        proof = dict(schema=1, kind=kind, version=2, scheme="rsa", sdk_identity="sdk", release="release", chip="esp32c5",
+                     source_sha256="original", binary_sha256=publication.esp_idf_file_digest(self.root / source),
+                     public_key_sha256=publication.esp_idf_file_digest(key))
+        self.write(name + ".signature.json", proof)
+        return dict(evidence=str(self.root / (name + ".signature.json")), public_key=str(key))
+
+    def test_signed_policy_requires_bound_signature_evidence_and_rechecks_it(self):
+        model = json.loads((self.root / "app.json").read_text())
+        model["profiles"]["build"]["config_values"]["SECURE_SIGNED_APPS"] = True
+        self.write("app.json", model)
+        with self.assertRaisesRegex(ValueError, "verified signed image"):
+            self.partition_binding("unsigned", partition="factory", model="app.json")
+        security = self.signature_evidence("app")
+        app = self.partition_binding("signed", partition="factory", model="app.json", security=security)
+        validation = json.loads(Path(app["validation"]).read_text())
+        self.assertEqual(validation["security_sha256"], publication.esp_idf_file_digest(security["evidence"]))
+        self.package([app])
+        (self.root / "app.public.bin").write_bytes(b"another public key")
+        with self.assertRaisesRegex(ValueError, "Signature evidence"):
+            self.package([app])
+
+    def test_package_rejects_mixed_executable_signing_keys(self):
+        first = self.signature_evidence("factory")
+        second = self.signature_evidence("ota", public=b"other signing key")
+        app = self.partition_binding("factory", partition="factory", model="app.json", security=first)
+        ota = self.partition_binding("ota", partition="ota_0", model="app.json", security=second)
+        with self.assertRaisesRegex(ValueError, "different signing keys"):
+            self.package([app, ota])
+
+    def test_required_signed_table_cannot_be_bypassed_by_unsigned_bytes(self):
+        self.table["table_signature_required"] = True
+        self.write("table.json", self.table)
+        app = self.partition_binding("factory", partition="factory", model="app.json")
+        with self.assertRaisesRegex(ValueError, "verified signed deployment table"):
+            self.package([app])
+
+    def test_explicit_multikey_trust_still_enforces_keys_and_native_capacity(self):
+        model = json.loads((self.root / "app.json").read_text())
+        model["profiles"]["build"]["config_values"]["SOC_EFUSE_SECURE_BOOT_KEY_DIGESTS"] = 3
+        self.write("app.json", model)
+        first = self.signature_evidence("factory")
+        second = self.signature_evidence("ota", public=b"other signing key")
+        app = self.partition_binding("factory", partition="factory", model="app.json", security=first)
+        ota = self.partition_binding("ota", partition="ota_0", model="app.json", security=second)
+        trust = [dict(public_key=item["public_key"], version=2) for item in (first, second)]
+        self.package([app, ota], trusted_keys=trust)
+        with self.assertRaisesRegex(ValueError, "trust set"):
+            self.package([app, ota], trusted_keys=trust[:1])
+        with self.assertRaisesRegex(ValueError, "trust set"):
+            self.package([app, ota], trusted_keys=trust + trust[:1])
+        model["profiles"]["build"]["config_values"]["SOC_EFUSE_SECURE_BOOT_KEY_DIGESTS"] = 1
+        self.write("app.json", model)
+        app = self.partition_binding("factory", partition="factory", model="app.json", security=first)
+        ota = self.partition_binding("ota", partition="ota_0", model="app.json", security=second)
+        with self.assertRaisesRegex(ValueError, "trust set"):
+            self.package([app, ota], trusted_keys=trust)
+
+    def test_one_time_bootstrap_and_update_require_distinct_publication_intent(self):
+        self.settings["IDF_TARGET"] = "esp32"
+        for name in ("app.json", "boot.json"):
+            model = json.loads((self.root / name).read_text())
+            model["profiles"]["build"]["config_values"].update(self.settings,
+                SECURE_BOOT_V1_ENABLED=True, SECURE_BOOTLOADER_ONE_TIME_FLASH=True,
+                SECURE_SIGNED_APPS=True, SECURE_SIGNED_APPS_ECDSA_SCHEME=True, SECURE_SIGNED_APPS_RSA_SCHEME=False)
+            self.write(name, model)
+        self.table["layout_config"] = publication._esp_idf_layout_settings(model["profiles"]["build"]["config_values"])[1]
+        self.table["table_signature_required"] = True
+        self.write("table.json", self.table)
+        app_security = self.signature_evidence("app")
+        table_security = self.signature_evidence("table", source="table.bin", kind="table")
+        signed = self.root / "signed-table.bin"
+        signed.write_bytes((self.root / "table.bin").read_bytes() + b"unit signature placeholder")
+        for security in (app_security, table_security):
+            proof = json.loads(Path(security["evidence"]).read_text())
+            proof.update(version=1, scheme="ecdsa", chip="esp32")
+            if security is table_security:
+                proof.update(source_sha256=self.table["binary_sha256"], binary_sha256=publication.esp_idf_file_digest(signed))
+            publication.esp_idf_write_json(security["evidence"], proof)
+        app = self.partition_binding("factory", partition="factory", model="app.json", security=app_security)
+        boot = self.partition_binding("boot", partition="bootloader", model="boot.json")
+        boot["native_public_key"] = app_security["public_key"]
+        options = dict(deployment_table=str(signed), table_security=table_security, python_metadata="fixture")
+        with self.assertRaisesRegex(ValueError, "explicit bootstrap/update"):
+            self.package([app, boot], **options)
+        with self.assertRaisesRegex(ValueError, "requires a bootloader"):
+            self.package([app], purpose="secure_boot_v1_bootstrap", **options)
+        with self.assertRaisesRegex(ValueError, "SDK Python provenance"):
+            self.package([app, boot], purpose="secure_boot_v1_bootstrap", **dict(options, python_metadata=None))
+        bootstrap = self.package([app, boot], purpose="secure_boot_v1_bootstrap", **options)
+        self.assertEqual(bootstrap["security_provisioning"]["workflow"], "bootstrap")
+        missing = dict(boot, native_public_key=None)
+        with self.assertRaisesRegex(ValueError, "native public verification binding"):
+            self.package([app, missing], purpose="secure_boot_v1_bootstrap", **options)
+        other = self.root / "other-boot-public.bin"
+        other.write_bytes(b"another native verification key")
+        with self.assertRaisesRegex(ValueError, "different signing keys"):
+            self.package([app, dict(boot, native_public_key=str(other))], purpose="secure_boot_v1_bootstrap", **options)
+        with self.assertRaisesRegex(ValueError, "must not replace"):
+            self.package([app, boot], purpose="secure_boot_v1_update", **options)
+        update = self.package([app], purpose="secure_boot_v1_update", **options)
+        self.assertEqual(update["security_provisioning"]["workflow"], "update")
+
+    def test_publication_rechecks_sdk_signature_scheme_and_curve(self):
+        security = self.signature_evidence("app")
+        model = json.loads((self.root / "app.json").read_text())
+        values = model["profiles"]["build"]["config_values"]
+        values.update(SECURE_SIGNED_APPS_RSA_SCHEME=False,
+                      SECURE_SIGNED_APPS_ECDSA_V2_SCHEME=True,
+                      SECURE_BOOT_ECDSA_KEY_LEN_256_BITS=True)
+        self.write("app.json", model)
+        with self.assertRaisesRegex(ValueError, "Signature scheme"):
+            self.partition_binding("app", partition="factory", model="app.json", security=security)
+        proof = json.loads(Path(security["evidence"]).read_text())
+        proof.update(scheme="ecdsa", key_bits=384)
+        self.write("app.signature.json", proof)
+        with self.assertRaisesRegex(ValueError, "Signature curve"):
+            self.partition_binding("app", partition="factory", model="app.json", security=security)
+        proof["key_bits"] = 256
+        self.write("app.signature.json", proof)
+        self.partition_binding("app", partition="factory", model="app.json", security=security)
+
+    def test_signed_data_evidence_preserves_final_partition_bounds(self):
+        security = self.signature_evidence("storage", source="data.bin", kind="data")
+        data = self.partition_binding("signed_storage", partition="storage", security=security)
+        self.package([data])
+        (self.root / "data.bin").write_bytes(b"x" * (self.table["partitions"]["storage"]["size"] + 1))
+        with self.assertRaisesRegex(ValueError, "partition allows"):
+            publication.esp_idf_publication_action(data)
+
+    def test_flash_encryption_preserves_plaintext_and_sdk_native_overrides(self):
+        values = dict(self.settings, SECURE_FLASH_ENC_ENABLED=True,
+                      SECURE_FLASH_ENCRYPTION_MODE_DEVELOPMENT=True,
+                      SOC_FLASH_ENCRYPTION_XTS_AES=True, SECURE_FLASH_ENCRYPTION_AES128=True)
+        module = dict(TYPES=dict(data=1), SUBTYPES={1: dict(ota=0, nvs_keys=4, tee_ota=144)})
+        self.table["flash_encryption"] = publication._esp_idf_flash_encryption(values, self.table["partitions"], module)
+        self.table["layout_config"] = publication._esp_idf_layout_settings(values)[1]
+        self.write("table.json", self.table)
+        self.write("app.json", dict(profiles=dict(build=dict(config_values=values, size_policy=dict(type="app_partition")))))
+        app = self.partition_binding("app", partition="factory", model="app.json")
+        plain = self.partition_binding("storage", partition="storage")
+        original = (self.root / "app.bin").read_bytes()
+        manifest = self.package([app, plain], [self.native(encrypted=False)])
+        self.assertEqual(manifest["flash_encryption"]["encrypt_offsets"], ["0x8000", "0x10000"])
+        self.assertEqual(manifest["flash_encryption"]["state"], "plaintext")
+        self.assertEqual(original, (self.root / "app.bin").read_bytes())
+        manifest = self.package([app, plain], [self.native(encrypted=True)])
+        self.assertIn("0x9000", manifest["flash_encryption"]["encrypt_offsets"])
+        # CSV encrypted is independent of native ALWAYS_PLAINTEXT.
+        self.table["partitions"]["storage"]["encrypted"] = True
+        policy = publication._esp_idf_flash_encryption(values, self.table["partitions"], module)
+        self.assertIn("0x30000", policy["encrypt_offsets"])
+        with self.assertRaisesRegex(ValueError, "one SDK-selected"):
+            publication._esp_idf_flash_encryption(dict(values, SECURE_FLASH_ENCRYPTION_MODE_RELEASE=True), self.table["partitions"], module)
+
+    def test_v1_digest_envelope_keeps_the_native_bootloader_slot_and_prefix(self):
+        from esptool.targets.esp32 import ESP32ROM
+        offset = ESP32ROM.BOOTLOADER_FLASH_OFFSET
+        settings = dict(self.settings, IDF_TARGET="esp32", BOOTLOADER_OFFSET_IN_FLASH=offset)
+        values = dict(settings, IDF_TARGET_ESP32=True, SECURE_SIGNED_APPS_ECDSA_SCHEME=True,
+                      SECURE_BOOTLOADER_REFLASHABLE=True)
+        self.table["settings"] = settings
+        self.table["layout_config"] = publication._esp_idf_layout_settings(values)[1]
+        self.table["partitions"]["bootloader"].update(offset=offset, size=settings["PARTITION_TABLE_OFFSET"] - offset)
+        self.write("table.json", self.table)
+        model = dict(profiles=dict(build=dict(config_values=values, size_policy=dict(type="flash_region", offset=offset, limit=settings["PARTITION_TABLE_OFFSET"] - offset))))
+        self.write("boot.json", model)
+        security = self.signature_evidence("boot", source="boot.bin")
+        proof = json.loads(Path(security["evidence"]).read_text())
+        proof.update(version=1, scheme="ecdsa", chip="esp32", operation="bootloader-digest")
+        self.write("boot.signature.json", proof)
+        boot = self.partition_binding("boot", partition="bootloader", model="boot.json", security=security)
+        evidence = json.loads(Path(boot["validation"]).read_text())
+        self.assertEqual((evidence["offset"], evidence["limit"]), (0, settings["PARTITION_TABLE_OFFSET"]))
+        self.assertEqual(self.package([boot])["flash_files"]["0x0"], "boot.bin")
 
     def test_partition_names_do_not_override_manifest_fields(self):
         self.table["partitions"]["flash_files"] = self.table["partitions"].pop("storage")

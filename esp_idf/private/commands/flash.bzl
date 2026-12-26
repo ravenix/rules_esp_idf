@@ -11,6 +11,8 @@ def _esp_idf_flash_command_impl(ctx):
     if not port.strip():
         fail("Select a serial port with --@rules_esp_idf//tools:port=<port>")
     package = ctx.attr.package[EspIdfPackageInfo]
+    if getattr(package, "purpose", "deployment") == "secure_boot_v1_bootstrap":
+        fail("One-time V1 bootstrap requires the dedicated provision-v1 command and a bootstrap package")
     sdk = ctx.attr.sdk[EspIdfSdkSourceInfo]
     runtime = ctx.attr.runtime[EspIdfFlashRuntimeInfo]
     if sdk.identity != package.sdk_identity:
@@ -30,10 +32,13 @@ def _esp_idf_flash_command_impl(ctx):
     }))
     launcher = esp_idf_command_executable(ctx, runtime)
     runfiles = ctx.runfiles(files = [binding] + launcher.outputs, transitive_files = package.files).merge(runtime.runfiles)
-    return_environment = esp_idf_command_environment(runtime, {
+    environment = {
         "RULES_ESP_IDF_FLASH_BINDING": esp_idf_command_runfile(ctx, binding),
         "RULES_ESP_IDF_FLASH_PORT": port,
-    })
+    }
+    if getattr(ctx.attr, "encrypted", False):
+        environment["RULES_ESP_IDF_ENCRYPTED_FLASH"] = "1"
+    return_environment = esp_idf_command_environment(runtime, environment)
     return [
         DefaultInfo(files = depset(launcher.outputs + [binding]), executable = launcher.executable, runfiles = runfiles),
         return_environment,
@@ -44,6 +49,7 @@ esp_idf_flash_command = rule(
     implementation = _esp_idf_flash_command_impl,
     executable = True,
     attrs = {
+        "encrypted": attr.bool(doc = "Explicit SDK development encrypted-download mode."),
         "sdk": attr.label(mandatory = True, providers = [EspIdfSdkSourceInfo]),
         "runtime": attr.label(mandatory = True, providers = [EspIdfFlashRuntimeInfo]),
         "package": attr.label(default = "//tools:package"),

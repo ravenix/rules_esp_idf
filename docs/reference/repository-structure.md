@@ -223,3 +223,8 @@ All permanent tests and diagnostic probes belong under `tests/`. See
 [testing](../testing.md) for the lightweight suites and explicit real-SDK checks.
 GitHub workflows become active when this module is a repository root. Consumer
 repositories own their application CI and deployment policy.
+
+The public `esp_idf_signing_key` declaration supplies explicit local key Files.
+Image and raw-data partition owners register signing/verification actions through
+`esp_idf/private/rules/security.bzl`. SDK-local flash, encryption and V1 provisioning
+commands under `esp_idf/private/commands/` bind operator inputs outside artifact actions.

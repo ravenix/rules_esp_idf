@@ -1,0 +1,1 @@
+SDK-free analysis input. This is not a private key and is never used by cryptographic tests.

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import unittest
 
@@ -182,7 +183,10 @@ class EspIdfActionTemplatesTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         temporary = directory.name
         root=Path(temporary)
-        (root/"MODULE.bazel").write_text('module(name="templates")\nbazel_dep(name="rules_python",version="2.5.0")\nbazel_dep(name="rules_esp_idf",version="0.0.0")\nlocal_path_override(module_name="rules_esp_idf",path='+json.dumps(str(esp_idf_module_root()))+')\nregister_toolchains("//:toolchain")\n')
+        rules = root / "rules"
+        shutil.copytree(esp_idf_module_root(), rules, symlinks=False,
+                        ignore=shutil.ignore_patterns("bazel-*", ".git", "__pycache__"))
+        (root/"MODULE.bazel").write_text('module(name="templates")\nbazel_dep(name="rules_python",version="2.5.0")\nbazel_dep(name="rules_esp_idf",version="0.0.0")\nlocal_path_override(module_name="rules_esp_idf",path='+json.dumps(str(rules))+')\nregister_toolchains("//:toolchain")\n')
         (root/"fixture.bzl").write_text(ESP_IDF_RULES)
         build_text = ESP_IDF_BUILD
         if macro_scope:

@@ -608,7 +608,7 @@ class EspIdfFlashBindingTest(unittest.TestCase):
         self.runfiles = Mock(return_value=SimpleNamespace(merge=self.merged))
         return SimpleNamespace(
             attr=SimpleNamespace(
-                package={self.provider: package}, sdk={self.provider: SimpleNamespace(identity="instance", release="release-a")}, runtime={self.provider:runtime}, port={self.provider: SimpleNamespace(value="fixture")}
+                encrypted=False, package={self.provider: package}, sdk={self.provider: SimpleNamespace(identity="instance", release="release-a")}, runtime={self.provider:runtime}, port={self.provider: SimpleNamespace(value="fixture")}
             ),
             workspace_name="workspace",
             label=SimpleNamespace(name="flash"),
@@ -945,6 +945,7 @@ class EspIdfFlashEntryTest(unittest.TestCase):
                         "consumer/package/flasher_args.json",
                         "fixture",
                         resolver=resolver,
+                        encrypted=False,
                     )
                 with (
                     patch(
@@ -1254,9 +1255,10 @@ class EspIdfRuntimeDeclarationTest(unittest.TestCase):
             if call.kwargs["name"] == "flash_driver"
         )
         actions = {call.kwargs["name"]: call.kwargs for call in action.call_args_list}
-        self.assertEqual(set(actions), {"_action_tools", "_compiler_tools"})
+        self.assertEqual(set(actions), {"_action_tools", "_compiler_tools", "_security_tools"})
         generator = actions["_action_tools"]
         compiler = actions["_compiler_tools"]
+        security = actions["_security_tools"]
         self.assertNotIn("main.py", outputs)
         self.assertNotIn("action_main.py", outputs)
         self.assertEqual(generator["main"], "//esp_idf/private/runtime:checked_entry.py")
@@ -1265,14 +1267,18 @@ class EspIdfRuntimeDeclarationTest(unittest.TestCase):
         self.assertEqual(compiler["arguments"], ["3.12"])
         self.assertIn("//esp_idf/private/runtime:compiler_sources", compiler["deps"])
         self.assertNotIn("//esp_idf/private/runtime:tools_sources", compiler["deps"])
+        self.assertIn("//esp_idf/private/runtime:security_sources", security["deps"])
+        self.assertNotIn("//esp_idf/private/runtime:tools_sources", security["deps"])
+        self.assertNotIn("//esp_idf/private/runtime:security_sources", compiler["deps"])
+        self.assertNotIn("//esp_idf/private/runtime:security_sources", generator["deps"])
         self.assertEqual(tools["args"], ["--runfile", "runtime/requirements_lock.txt", "3.12"])
         self.assertEqual(tools["config_settings"], {"@rules_python//python/config_settings:bootstrap_impl": "script"})
-        forward.assert_called_once_with(name="action_tools", tool=":_action_tools", compiler=":_compiler_tools")
+        forward.assert_called_once_with(name="action_tools", tool=":_action_tools", compiler=":_compiler_tools", security=":_security_tools")
         self.assertEqual(
             json.loads(outputs["runtime.json"])["action_tools"],
             "@@runtime//:action_tools",
         )
-        for declaration in [tools, generator, compiler, library.call_args.kwargs]:
+        for declaration in [tools, generator, compiler, security, library.call_args.kwargs]:
             for dependency in dependencies:
                 self.assertIn(dependency, declaration["deps"])
         self.assertIn("@sources//:pkg", tools["deps"])

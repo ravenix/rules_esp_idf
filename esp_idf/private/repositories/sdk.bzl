@@ -29,6 +29,7 @@ def _esp_idf_sdk_repository_impl(ctx):
     inventory = json.decode(ctx.read(Label(prefix + "source_inventory.json")))
     bootloader = "components/bootloader/subproject/"
     body += "esp_idf_import_project(name=\"bootloader\", cmake_lists=" + repr(prefix + bootloader + "CMakeLists.txt") + ", srcs=" + repr([prefix + path for path in inventory if path.startswith(bootloader)]) + ")\n"
+
     # Origin: the source repository's complete, declared source_inventory.json.
     # Rationale: a direct native components/<name>/CMakeLists.txt has three segments.
     # Reuse that snapshot instead of reading directories through a local source
@@ -47,6 +48,11 @@ def _esp_idf_sdk_repository_impl(ctx):
     command_body = "load(" + repr(str(Label("//esp_idf/private/commands:flash.bzl"))) + ', "esp_idf_flash_command")\n'
     command_body += 'package(default_visibility=["//visibility:public"])\n'
     command_body += "esp_idf_flash_command(name=\"flash\", sdk=\"//:sdk\", runtime=" + repr(str(ctx.attr.runtime.same_package_label("flash_runtime"))) + ', tags=["manual"])\n'
+    command_body += "esp_idf_flash_command(name=\"encrypted-flash\", sdk=\"//:sdk\", encrypted=True, runtime=" + repr(str(ctx.attr.runtime.same_package_label("flash_runtime"))) + ', tags=["manual"])\n'
+    command_body = "load(" + repr(str(Label("//esp_idf/private/commands:encrypt.bzl"))) + ', "esp_idf_encrypt_command")\n' + command_body
+    command_body += "esp_idf_encrypt_command(name=\"encrypt\", sdk=\"//:sdk\", runtime=" + repr(str(ctx.attr.runtime.same_package_label("encryption_runtime"))) + ', tags=["manual"])\n'
+    command_body = "load(" + repr(str(Label("//esp_idf/private/commands:provision.bzl"))) + ', "esp_idf_provision_v1_command")\n' + command_body
+    command_body += "esp_idf_provision_v1_command(name=\"provision-v1\", sdk=\"//:sdk\", runtime=" + repr(str(ctx.attr.runtime.same_package_label("provision_runtime"))) + ', tags=["manual"])\n'
     ctx.file("tools/BUILD.bazel", command_body)
     return ctx.repo_metadata(reproducible = release.get("origin") == "catalog")
 

@@ -16,7 +16,9 @@ from esp_idf.private.importer.ninja import EspIdfPaths, esp_idf_ninja_edges
 from esp_idf.private.importer.producers import (
     EspIdfProducerGraph,
     esp_idf_command_sequence,
+    esp_idf_digest_metadata_sentinel,
     esp_idf_native_producers,
+    esp_idf_verification_binding,
 )
 from esp_idf.private.runtime.build import esp_idf_generator_plan_action, esp_idf_native_requirements, esp_idf_producer_support
 from esp_idf.private.runtime.producers import esp_idf_execute_producers, esp_idf_generator_action, esp_idf_timestamped_script
@@ -56,6 +58,54 @@ class EspIdfProducerTest(unittest.TestCase):
                 recipe = esp_idf_command_sequence(command + " --use_default_datetime", self.build, self.paths)
                 self.assertIn("--use_default_datetime", recipe[0]["argv"])
                 self.assertNotIn("file_metadata", recipe[0])
+
+    def test_native_verification_key_uses_only_declared_public_file(self):
+        private = self.sdk / "not_materialized_private.pem"
+        public = self.sdk / "declared_public.bin"
+        public.write_bytes(b"public verification material")
+        paths = EspIdfPaths({"$GEN": self.build, "$IDF": self.sdk, "$PYTHON": Path(sys.executable),
+                             "$CMAKE": self.root / "cmake", "$SIGNING_PUBLIC": public}, {"$SIGNING_KEY": private})
+        paths.signing_version = 1
+        output = self.build / "signature_verification_key.bin"
+        edge = self.edge([str(output)], [str(private)], self.command("-m", "espsecure", "extract-public-key", "--keyfile", private, output))
+        recipes = EspIdfProducerGraph(self.build, paths, [edge]).project(["$GEN/signature_verification_key.bin"])
+        recipe = recipes["$GEN/signature_verification_key.bin"]
+        self.assertEqual(recipe["inputs"], ["$SIGNING_PUBLIC"])
+        self.assertEqual(recipe["commands"], [dict(argv=["$CMAKE", "-E", "copy", "$SIGNING_PUBLIC", "$GEN/signature_verification_key.bin"], cwd="$GEN")])
+        self.assertNotIn("$SIGNING_KEY", repr(recipes))
+        self.assertFalse(private.exists())
+
+    def test_manual_reflash_metadata_projects_existence_without_deriving_a_key(self):
+        for bits in (192, 256):
+            values = dict(SECURE_BOOTLOADER_REFLASHABLE=True, SECURE_BOOT_BUILD_SIGNED_BINARIES=False,
+                          **{"SECURE_BOOTLOADER_KEY_ENCODING_" + str(bits) + "BIT": True})
+            sentinel = esp_idf_digest_metadata_sentinel(values, dict(version=1), self.build)
+            self.assertEqual(sentinel.name, "secure-bootloader-key-" + str(bits) + ".bin")
+            self.assertEqual(sentinel.read_bytes(), b"")
+            sentinel.unlink()
+            self.assertIsNone(esp_idf_digest_metadata_sentinel(dict(values, SECURE_BOOT_BUILD_SIGNED_BINARIES=True), dict(version=1), self.build))
+            self.assertIsNone(esp_idf_digest_metadata_sentinel(values, None, self.build))
+        with self.assertRaisesRegex(ValueError, "one SDK-resolved key encoding"):
+            esp_idf_digest_metadata_sentinel(dict(SECURE_BOOTLOADER_REFLASHABLE=True), dict(version=1), self.build)
+
+    def test_manual_v1_app_verification_uses_the_bound_declared_public_file(self):
+        values = dict(SECURE_SIGNED_APPS_ECDSA_SCHEME=True, SECURE_BOOT_BUILD_SIGNED_BINARIES=False,
+                      SECURE_BOOT_VERIFICATION_KEY="release/public_key.bin")
+        public = str(self.root / "public.bin")
+        binding = dict(version=1, public_key=public)
+        resources = {public: "release/public_key.bin"}
+        esp_idf_verification_binding(values, binding, resources, dict(type="app_partition"))
+        with self.assertRaisesRegex(ValueError, "explicit native signing-key binding"):
+            esp_idf_verification_binding(values, None, resources, dict(type="app_partition"))
+        with self.assertRaisesRegex(ValueError, "differs from its bound public key"):
+            esp_idf_verification_binding(values, binding, {str(self.root / "other.bin"): "release/public_key.bin"}, dict(type="app_partition"))
+        with self.assertRaisesRegex(ValueError, "differs from its bound public key"):
+            esp_idf_verification_binding(values, binding, {}, dict(type="app_partition"))
+        esp_idf_verification_binding(dict(values, SECURE_BOOT_VERIFICATION_KEY=public), binding, {}, dict(type="app_partition"))
+        # Native automatic extraction and the independent bootloader's inherited
+        # public variable retain their separate, already explicit producer paths.
+        esp_idf_verification_binding(dict(values, SECURE_BOOT_BUILD_SIGNED_BINARIES=True), None, {}, dict(type="app_partition"))
+        esp_idf_verification_binding(values, None, {}, dict(type="flash_region"))
 
     def test_explicit_timestamp_is_utc_and_never_uses_host_ctime(self):
         script = self.sdk / "timestamp.py"

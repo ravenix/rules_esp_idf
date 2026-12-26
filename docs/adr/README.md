@@ -25,3 +25,6 @@ form one current contract, with its rationale, failures and measured limits.
 - [ADR 0015: CMake v1/v2 Projects And Offline Manifest Resolution](0015-cmake-build-system-adapters.md)
 - [ADR 0016: Canonical Build Projections](0016-canonical-build-projections.md)
 - [ADR 0017: Traceable Constants And Deterministic Derivation](0017-traceable-constants.md)
+
+- [Signed artifact boundaries](0018-signed-artifact-boundaries.md) define integrated local-key signing and checked trust.
+- [Plaintext packages and operator flash encryption](0019-flash-encryption-operator-boundary.md) separate device inputs from build artifacts.

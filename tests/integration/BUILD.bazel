@@ -6,6 +6,294 @@ load("//esp_idf/private/repositories:release_catalog.bzl", "ESP_IDF_RELEASES")
 
 package(default_visibility = ["//visibility:public"])
 
+py_test(
+    name = "esp_idf_secure_boot_v1_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--signature-version=1",
+        "--chip=esp32",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_secure_boot_v1_bootloader_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--bootloader-only",
+        "--signature-version=1",
+        "--chip=esp32",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_native_signing_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = ["--native-image"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_security_artifacts_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_multikey_signing_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--signer-count=2",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+py_test(
+    name = "esp_idf_secure_boot_v1_one_time_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--signature-version=1",
+        "--chip=esp32",
+        "--one-time",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
+
+[
+    py_test(
+        name = "esp_idf_v1_" + profile + "_table_test",
+        timeout = "eternal",
+        srcs = ["security_artifacts_test.py"],
+        args = [
+            "--native-image",
+            "--package",
+            "--signature-version=1",
+            "--chip=esp32",
+            "--table-only",
+        ] + (["--ota-only"] if profile == "ota" else []),
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "security_artifacts_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = [
+            "//esp_idf/private/runtime:security_sources",
+            "//tests/support:esp_idf_support",
+            "@esp_idf_runtime//:flash",
+        ],
+    )
+    for profile in [
+        "secure_boot",
+        "ota",
+    ]
+]
+
+py_test(
+    name = "esp_idf_spiffs_test",
+    timeout = "eternal",
+    srcs = ["native_data_test.py"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "native_data_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+[
+    py_test(
+        name = "esp_idf_" + filesystem + "_test",
+        timeout = "eternal",
+        srcs = ["native_data_test.py"],
+        args = ["--filesystem=" + filesystem] + (["--preserve-time"] if filesystem == "fatfs_wl" else []),
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "native_data_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = ["//tests/support:esp_idf_support"] + (["@esp_idf_runtime//:flash"] if filesystem == "certificate_bundle" else []),
+    )
+    for filesystem in [
+        "fatfs",
+        "fatfs_wl",
+        "nvs",
+        "certificate_bundle",
+    ]
+]
+
+[
+    py_test(
+        name = "esp_idf_" + filesystem + "_v2_test",
+        timeout = "eternal",
+        srcs = ["native_data_test.py"],
+        args = [
+            "--filesystem=" + filesystem,
+            "--build-system=v2",
+        ] + (["--preserve-time"] if filesystem == "fatfs_wl" else []),
+        data = [
+            "//:esp_idf_sources",
+            "@esp_idf_test_bazel//:esp_idf_bazel",
+        ],
+        imports = ["../.."],
+        legacy_create_init = False,
+        main = "native_data_test.py",
+        python_version = "3.12",
+        tags = [
+            "local",
+            "manual",
+            "requires-network",
+        ],
+        deps = ["//tests/support:esp_idf_support"] + (["@esp_idf_runtime//:flash"] if filesystem == "certificate_bundle" else []),
+    )
+    for filesystem in [
+        "spiffs",
+        "fatfs",
+        "fatfs_wl",
+        "nvs",
+        "certificate_bundle",
+    ]
+]
+
 [
     py_test(
         name = "esp_idf_release_" + version.replace(".", "_").replace("-", "_") + "_test",
@@ -237,6 +525,7 @@ filegroup(
         "examples_test.py",
         "native_data_test.py",
         "sdk_test.py",
+        "security_artifacts_test.py",
     ],
     visibility = ["//visibility:public"],
 )
@@ -296,7 +585,13 @@ py_test(
         deps = [
             "//tests/support:esp_idf_support",
             "@esp_python_tool_pyelftools//:pkg",
-        ],
+        ] + ([
+            "//esp_idf/private/runtime:security_sources",
+            "@esp_idf_runtime//:flash",
+        ] if name in [
+            "signed_artifacts",
+            "tee_secure_ota",
+        ] else []),
     )
     for name, path in [
         ("hello_world", "get-started/hello_world"),
@@ -308,6 +603,10 @@ py_test(
         ("multi_config", "build_system/cmake/multi_config"),
         ("conditional_component", "build_system/cmakev2/features/conditional_component"),
         ("plugins", "build_system/cmake/plugins"),
+        ("filesystem_images", "storage/filesystem_images"),
+        ("signed_artifacts", "security/signed_artifacts"),
+        ("tee_basic", "security/tee/tee_basic"),
+        ("tee_secure_ota", "security/tee/tee_secure_ota"),
     ]
 ]
 
@@ -324,87 +623,128 @@ test_suite(
         "multi_config",
         "conditional_component",
         "plugins",
+        "filesystem_images",
+        "signed_artifacts",
+        "tee_basic",
+        "tee_secure_ota",
     ]],
 )
 
 py_test(
-    name = "esp_idf_spiffs_test",
+    name = "esp_idf_signed_ota_test",
     timeout = "eternal",
-    srcs = ["native_data_test.py"],
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--ota-only",
+    ],
     data = [
         "//:esp_idf_sources",
         "@esp_idf_test_bazel//:esp_idf_bazel",
     ],
     imports = ["../.."],
     legacy_create_init = False,
-    main = "native_data_test.py",
+    main = "security_artifacts_test.py",
     python_version = "3.12",
     tags = [
         "local",
         "manual",
         "requires-network",
     ],
-    deps = ["//tests/support:esp_idf_support"],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
 )
 
-[
-    py_test(
-        name = "esp_idf_" + filesystem + "_test",
-        timeout = "eternal",
-        srcs = ["native_data_test.py"],
-        args = ["--filesystem=" + filesystem] + (["--preserve-time"] if filesystem == "fatfs_wl" else []),
-        data = [
-            "//:esp_idf_sources",
-            "@esp_idf_test_bazel//:esp_idf_bazel",
-        ],
-        imports = ["../.."],
-        legacy_create_init = False,
-        main = "native_data_test.py",
-        python_version = "3.12",
-        tags = [
-            "local",
-            "manual",
-            "requires-network",
-        ],
-        deps = ["//tests/support:esp_idf_support"] + (["@esp_idf_runtime//:flash"] if filesystem == "certificate_bundle" else []),
-    )
-    for filesystem in [
-        "fatfs",
-        "fatfs_wl",
-        "nvs",
-        "certificate_bundle",
-    ]
-]
+py_test(
+    name = "esp_idf_flash_encryption_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--ota-only",
+        "--flash-encryption",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)
 
-[
-    py_test(
-        name = "esp_idf_" + filesystem + "_v2_test",
-        timeout = "eternal",
-        srcs = ["native_data_test.py"],
-        args = [
-            "--filesystem=" + filesystem,
-            "--build-system=v2",
-        ] + (["--preserve-time"] if filesystem == "fatfs_wl" else []),
-        data = [
-            "//:esp_idf_sources",
-            "@esp_idf_test_bazel//:esp_idf_bazel",
-        ],
-        imports = ["../.."],
-        legacy_create_init = False,
-        main = "native_data_test.py",
-        python_version = "3.12",
-        tags = [
-            "local",
-            "manual",
-            "requires-network",
-        ],
-        deps = ["//tests/support:esp_idf_support"] + (["@esp_idf_runtime//:flash"] if filesystem == "certificate_bundle" else []),
-    )
-    for filesystem in [
-        "spiffs",
-        "fatfs",
-        "fatfs_wl",
-        "nvs",
-        "certificate_bundle",
-    ]
-]
+test_suite(
+    name = "esp_idf_feature_tests",
+    tags = ["manual"],
+    tests = [
+        ":esp_idf_certificate_bundle_test",
+        ":esp_idf_certificate_bundle_v2_test",
+        ":esp_idf_fatfs_test",
+        ":esp_idf_fatfs_v2_test",
+        ":esp_idf_fatfs_wl_test",
+        ":esp_idf_fatfs_wl_v2_test",
+        ":esp_idf_flash_encryption_test",
+        ":esp_idf_multikey_signing_test",
+        ":esp_idf_native_signing_test",
+        ":esp_idf_nvs_test",
+        ":esp_idf_nvs_v2_test",
+        ":esp_idf_operator_cache_analysis_test",
+        ":esp_idf_secure_boot_v1_bootloader_test",
+        ":esp_idf_secure_boot_v1_one_time_test",
+        ":esp_idf_secure_boot_v1_test",
+        ":esp_idf_security_artifacts_test",
+        ":esp_idf_signed_ota_test",
+        ":esp_idf_spiffs_test",
+        ":esp_idf_spiffs_v2_test",
+        ":esp_idf_v1_ota_table_test",
+        ":esp_idf_v1_secure_boot_table_test",
+    ],
+)
+
+py_test(
+    name = "esp_idf_operator_cache_analysis_test",
+    timeout = "eternal",
+    srcs = ["security_artifacts_test.py"],
+    args = [
+        "--native-image",
+        "--package",
+        "--signature-version=1",
+        "--chip=esp32",
+        "--one-time",
+        "--analysis-only",
+    ],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "security_artifacts_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = [
+        "//esp_idf/private/runtime:security_sources",
+        "//tests/support:esp_idf_support",
+        "@esp_idf_runtime//:flash",
+    ],
+)

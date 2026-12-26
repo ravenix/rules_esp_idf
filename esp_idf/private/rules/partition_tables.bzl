@@ -3,6 +3,7 @@
 load(":actions.bzl", "esp_idf_build_action")
 load(":generators.bzl", "esp_idf_generator_actions")
 load(":providers.bzl", "EspIdfPartitionTableInfo")
+load(":security.bzl", "esp_idf_table_signing_actions")
 
 def _esp_idf_layout_inputs(ctx, configuration):
     native = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + "/native_layout")
@@ -22,11 +23,14 @@ def esp_idf_layout_action(ctx, configuration):
         Typed native table descriptor and binary with their owning config.
     """
     prefix = "_esp_idf_internal/" + ctx.label.name
-    table = EspIdfPartitionTableInfo(config = configuration, descriptor = ctx.actions.declare_file(prefix + "/partition_table.json"), binary = ctx.actions.declare_file(ctx.label.name + "/partition_table.bin"))
+    descriptor = ctx.actions.declare_file(prefix + "/partition_table.json")
+    binary = ctx.actions.declare_file(ctx.label.name + "/partition_table.bin")
     _, values, inputs = _esp_idf_layout_inputs(ctx, configuration)
-    values.update(operation = "table", output = table.descriptor.path, binary_output = table.binary.path)
-    esp_idf_build_action(ctx, configuration, "publication", values, inputs, [table.descriptor, table.binary], "EspIdfPartitionTable")
-    return table
+    values.update(operation = "table", output = descriptor.path, binary_output = binary.path)
+    esp_idf_build_action(ctx, configuration, "publication", values, inputs, [descriptor, binary], "EspIdfPartitionTable")
+    key = getattr(configuration, "signing_key", None)
+    security = esp_idf_table_signing_actions(ctx, configuration, binary, key) if key and key.version == 1 else None
+    return EspIdfPartitionTableInfo(config = configuration, descriptor = descriptor, binary = binary, deployment_binary = security.binary if security else binary, security = security)
 
 def esp_idf_layout_compatibility_action(ctx, configuration, table):
     """Check another configuration against an explicitly selected native table.

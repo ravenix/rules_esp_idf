@@ -77,5 +77,5 @@ def esp_idf_generator_actions(ctx, configuration, sources, nodes, roots, generat
 
 def esp_idf_publication_generators(ctx, configuration):
     """Register demand-driven output trees, including an empty publication index."""
-    sources = depset(configuration.cmake_resources.keys(), transitive = [configuration.sdk.files] + [item.files for item in configuration.imports.values()] + [item.files for item in configuration.catalogs.values()] + ([configuration.project.files] if configuration.project else []))
+    sources = depset(configuration.cmake_resources.keys() + getattr(configuration, "public_inputs", []), transitive = [configuration.sdk.files] + [item.files for item in configuration.imports.values()] + [item.files for item in configuration.catalogs.values()] + ([configuration.project.files] if configuration.project else []))
     esp_idf_generator_actions(ctx, configuration, sources, {}, [], configuration.native_publication, stage = "publication")

@@ -70,3 +70,6 @@ Ambiguous directory matches fail; header membership alone exports no parent path
 Additional independent feature examples:
 
 - [SPIFFS, raw FATFS and wear-levelling FATFS images](storage/filesystem_images/README.md)
+
+The independent [signed artifact example](security/signed_artifacts/README.md)
+publishes verified executable/data signatures and checked package trust.

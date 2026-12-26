@@ -128,9 +128,15 @@ def _esp_idf_artifact_metadata_command(build, edge, words, elf, binary, director
 class EspIdfArtifactRecipes:
     """Recognize selected SDK producers and reject every unmodeled side command."""
 
-    def __init__(self, build, snapshot, cmake_target, ram_application):
+    def __init__(self, build, snapshot, cmake_target, ram_application, signing_version=None, signing_keys=(), manual_digest_key=None):
         self.build, self.snapshot, self.cmake_target = build, snapshot, cmake_target
         self.ram_application = ram_application
+        self.signing_version = signing_version
+        self.signing_keys = {Path(path).resolve() for path in signing_keys}
+        self.manual_digest_key = Path(manual_digest_key).resolve() if manual_digest_key else None
+        if self.manual_digest_key and (signing_version != 1 or not self.signing_keys
+                                       or not self.manual_digest_key.is_relative_to(build.resolve())):
+            raise ValueError("Manual bootloader digest metadata requires a declared V1 key inside the build tree")
 
     def executable(self):
         executables = [
@@ -197,7 +203,14 @@ class EspIdfArtifactRecipes:
         else:
             from host_tools import esp_idf_split_command
 
-        self.conversions, self.checks, self.commands = [], [], []
+        self.conversions, self.checks, self.commands, self.signatures = [], [], [], []
+        self.derived_keys, self.bootloader_digests = {}, []
+        if self.manual_digest_key:
+            # Origin: the SDK-resolved manual V1 sentinel from lock_import.
+            # Rationale: this profile has no native digest-private-key edge;
+            # its exact derived path is bound to the declared local signer.
+            # No secret is read/derived by this metadata importer.
+            self.derived_keys[self.manual_digest_key] = None
         for edge in self.snapshot.edges:
             words = esp_idf_split_command(edge["variables"].get("COMMAND", ""))
             segments = self._segments(words)
@@ -218,7 +231,67 @@ class EspIdfArtifactRecipes:
                 if any(
                     Path(word).name in ("espsecure.py", "espsecure") for word in words
                 ) or words[1:3] == ["-m", "espsecure"]:
-                    raise ValueError("Unsupported image signing/encryption producer")
+                    if self.signing_version not in (1, 2):
+                        raise ValueError("Unsupported image signing/encryption producer: bind an explicit signing key")
+                    operations = [value.replace("_", "-") for value in words if value.replace("_", "-") in (
+                        "sign-data", "extract-public-key", "digest-private-key", "digest-secure-bootloader"
+                    )]
+                    if len(operations) != 1:
+                        raise ValueError("Unsupported native security producer")
+                    operation = operations[0]
+                    command_index = next(i for i, value in enumerate(words) if Path(value).name in ("espsecure", "espsecure.py"))
+                    if not (command_index == 0 or (command_index == 1 and Path(words[1]).name == "espsecure.py") or (command_index == 2 and words[1:3] == ["-m", "espsecure"])):
+                        raise ValueError("Unsupported native security tool invocation")
+                    key_option = "--keyfile" if "--keyfile" in words else "-k"
+                    if words.count(key_option) != 1:
+                        raise ValueError("Native security producer has no unambiguous key binding")
+                    key = Path(words[words.index(key_option) + 1])
+                    key = (key if key.is_absolute() else directory / key).resolve()
+                    if operation != "digest-secure-bootloader" and key not in self.signing_keys:
+                        raise ValueError("Native security producer uses an undeclared signing key")
+                    if operation in ("digest-private-key", "digest-secure-bootloader"):
+                        if self.signing_version != 1:
+                            raise ValueError("Bootloader digest producers require Secure Boot V1")
+                        operation_index = next(i for i, value in enumerate(words) if value.replace("_", "-") == operation)
+                        options = words[operation_index + 1:-1]
+                        allowed = (key_option, "--keylen") if operation == "digest-private-key" else (key_option, "-o", "--output")
+                        if len(options) % 2 or any(option not in allowed for option in options[::2]) or len(set(options[::2])) != len(options) // 2:
+                            raise ValueError("Unsupported V1 bootloader digest option")
+                        if operation == "digest-private-key":
+                            if "--keylen" not in options or int(options[options.index("--keylen") + 1]) not in (192, 256):
+                                raise ValueError("Unsupported SDK bootloader key encoding")
+                            output = Path(words[-1])
+                            output = (output if output.is_absolute() else directory / output).resolve()
+                            if not output.is_relative_to(self.build.resolve()):
+                                raise ValueError("Derived hardware key escapes the selected build tree")
+                            self.derived_keys[output] = key
+                        else:
+                            self.bootloader_digests.append(key)
+                    if operation == "sign-data":
+                        version_option = "--version" if "--version" in words else "-v"
+                        if words.count(version_option) != 1 or int(words[words.index(version_option) + 1]) != self.signing_version:
+                            raise ValueError("Native signature version and declared key differ")
+                        output_option = "-o" if "-o" in words else "--output"
+                        if words.count(output_option) != 1:
+                            raise ValueError("Native signature requires an explicit output")
+                        position_after_operation = next(i for i, value in enumerate(words) if value.replace("_", "-") == operation) + 1
+                        cursor = position_after_operation
+                        while cursor < len(words) - 1:
+                            if words[cursor] not in (version_option, key_option, output_option) or cursor + 1 >= len(words) - 1:
+                                raise ValueError("Unsupported native signature option: " + words[cursor])
+                            cursor += 2
+                        source = Path(words[-1])
+                        output = Path(words[words.index(output_option) + 1])
+                        source = (source if source.is_absolute() else directory / source).resolve()
+                        output = (output if output.is_absolute() else directory / output).resolve()
+                        if not source.is_relative_to(self.build.resolve()) or not output.is_relative_to(self.build.resolve()):
+                            raise ValueError("Native signature escapes the selected build tree")
+                        signature = dict(source=str(source), output=str(output), version=self.signing_version)
+                        if signature not in self.signatures:
+                            self.signatures.append(signature)
+                        imported["known"].add(position)
+                        imported["signature_output"] = output
+                    continue
                 recipe = self._conversion(words, directory)
                 if recipe is not None:
                     if recipe not in self.conversions:
@@ -243,12 +316,15 @@ class EspIdfArtifactRecipes:
                 + str(len(self.conversions))
             )
         self.conversion = self.conversions[0]
+        if any(key not in self.derived_keys for key in self.bootloader_digests):
+            raise ValueError("Bootloader digest uses an undeclared derived hardware key")
+        selected_binaries = {self.conversion["binary"]} | {item["output"] for item in self.signatures if item["source"] == self.conversion["binary"]}
         self.policies = []
         for args, imported, position, directory in self.checks:
             self.binary = Path(args[-1])
             if not self.binary.is_absolute():
                 self.binary = directory / self.binary
-            if str(self.binary.resolve()) != self.conversion["binary"]:
+            if str(self.binary.resolve()) not in selected_binaries:
                 continue
             if args[:1] != ["--offset"] or len(args) < 5:
                 raise ValueError("Unsupported SDK size-check producer")
@@ -297,7 +373,7 @@ class EspIdfArtifactRecipes:
                     if position not in imported[
                         "known"
                     ] and not _esp_idf_artifact_metadata_command(
-                        self.build, edge, words, self.elf, self.binary, imported["directories"][position]
+                        self.build, edge, words, self.elf, imported.get("signature_output", self.binary), imported["directories"][position]
                     ):
                         raise ValueError(
                             "Unsupported image producer command: " + repr(words)
@@ -308,13 +384,19 @@ class EspIdfArtifactRecipes:
         self.read_commands()
         self.read_policies()
         self.validate()
-        return dict(arguments=self.conversion["arguments"]), self.policies[0]
+        image = dict(arguments=self.conversion["arguments"])
+        selected = [item for item in self.signatures if item["source"] == self.conversion["binary"]]
+        if len(selected) > 1:
+            raise ValueError("Ambiguous selected native signature producer")
+        if selected:
+            image["signature"] = dict(version=selected[0]["version"], output=Path(selected[0]["output"]).relative_to(self.build.resolve()).as_posix())
+        return image, self.policies[0]
 
 
-def esp_idf_artifact_recipes(build, snapshot, cmake_target="", *, ram_application=False):
+def esp_idf_artifact_recipes(build, snapshot, cmake_target="", *, ram_application=False, signing_version=None, signing_keys=(), manual_digest_key=None):
     """Import selected SDK producers using the resolved SDK configuration."""
     return EspIdfArtifactRecipes(
-        build, snapshot, cmake_target, ram_application
+        build, snapshot, cmake_target, ram_application, signing_version, signing_keys, manual_digest_key
     ).import_artifacts()
 
 
