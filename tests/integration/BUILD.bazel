@@ -27,6 +27,27 @@ py_test(
 )
 
 py_test(
+    name = "esp_idf_host_testing_cache_test",
+    timeout = "eternal",
+    srcs = ["host_testing_test.py"],
+    args = ["--cache-probe"],
+    data = [
+        "//:esp_idf_sources",
+        "@esp_idf_test_bazel//:esp_idf_bazel",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "host_testing_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+        "requires-network",
+    ],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
     name = "esp_idf_secure_boot_v1_test",
     timeout = "eternal",
     srcs = ["security_artifacts_test.py"],

@@ -102,8 +102,8 @@ A host adapter/fake edit has no dependency path into ESP Configure or compilatio
 A shared source edit invalidates the affected unit in both paths; it does not
 become a configuration input. Runtime filter/tag changes request test execution
 without recompilation. Ordinary test result caching, sandboxing and timeout
-handling remain Bazel responsibilities. Cache isolation requires separate native execution evidence; host assertions
-alone do not establish firmware cache behavior.
+handling remain Bazel responsibilities. The [measured cache probe](../../testing/host-unit-tests.md#host-and-firmware-cache-isolation)
+checks raw firmware action records and actual process executions separately.
 
 ## Related Contracts
 

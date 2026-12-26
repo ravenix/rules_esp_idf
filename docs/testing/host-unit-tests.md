@@ -109,6 +109,33 @@ The framework-free graph contains no Unity implementation inputs or defines.
 Host sources and ESP sources are compiled separately. This representative target
 is validation coverage, not a chip support whitelist or hardware acceptance.
 
+## Host And Firmware Cache Isolation
+
+`bazel test //tests/integration:esp_idf_host_testing_cache_test` runs the isolated
+native consumer and measures actual local process executions plus the complete
+raw firmware action/input graph. The fixture edits private copies only. Filter
+and tag selection remain test runtime inputs; adapter and fake sources belong
+only to host targets. A production cc_library dependency on the SDK Unity
+capability is rejected by Bazel's testonly boundary.
+
+Executed on 2026-12-26 with ESP-IDF 6.1.1, ESP32-C3/CMake v1, Linux x86_64 and
+Bazel 9.3.1:
+
+| Change | Observed execution / firmware identity |
+| --- | --- |
+| Unchanged repeat | Zero local spawns; both host test results cached |
+| Name filter or tag selection | No compilation or EspIdf action; all 2,314 firmware action records identical |
+| Test-local fake source | Exactly one host compile; no EspIdf action; firmware records identical |
+| Host adapter source | Exactly one host compile; no EspIdf action; firmware records identical |
+| Shared portable C source | One host and exactly one EspIdfCompile; archive/link/image rerun; no EspIdfConfigure |
+
+Raw identity comparisons include arguments, environment, execution platform,
+outputs and complete declared input DAGs; no paths or flags are stripped for the
+comparison. This measures the new host boundary in one representative native
+consumer and complements the existing firmware cache regressions. It is not a
+claim about every host, SDK version or ESP chip. Reports, logs and execution
+profiles are emitted as test outputs, never committed.
+
 ## Related Contracts
 
 - [Component and ordinary C/C++ boundaries](../reference/build/components.md)

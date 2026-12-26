@@ -71,13 +71,20 @@ def esp_idf_host_testing(root, options):
         assert binary.stat().st_size and elf.stat().st_size
         assert b'testable_mean\0' in elf.read_bytes(), 'Shared source implementation missing in firmware'
         report['firmware_sha256'] = hashlib.sha256(binary.read_bytes()).hexdigest()
+        if options.cache_probe:
+            from tests.support.host_testing_cache import esp_idf_host_cache_probe
+            esp_idf_host_cache_probe(root, options, report)
         report['status'] = 'passed'
+    except Exception as error:
+        report.update(status='failed', error=str(error))
+        raise
     finally:
         (root / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
         destination = os.environ.get('TEST_UNDECLARED_OUTPUTS_DIR')
         if destination:
-            for source in root.glob('*.log'):
-                shutil.copy2(source, Path(destination) / source.name)
+            for pattern in ('*.log', '*.profile.gz'):
+                for source in root.glob(pattern):
+                    shutil.copy2(source, Path(destination) / source.name)
             shutil.copy2(root / 'report.json', Path(destination) / 'report.json')
         subprocess.run(command + ['shutdown'], cwd=workspace, capture_output=True, timeout=60)
 
@@ -92,6 +99,7 @@ def esp_idf_main():
     # Rationale: coverage choices do not define a chip or SDK support whitelist.
     parser.add_argument('--version', default='6.1.1')
     parser.add_argument('--chip', default='esp32c3')
+    parser.add_argument('--cache-probe', action='store_true')
     options = parser.parse_args()
     options.bazel = options.bazel or esp_idf_bazel()
     options.rules_root = options.rules_root or esp_idf_module_root()
