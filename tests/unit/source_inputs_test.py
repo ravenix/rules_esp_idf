@@ -179,6 +179,22 @@ class EspIdfSourceInputsTest(unittest.TestCase):
                 self.assertEqual(actual | {source}, files)
             self.assertEqual(sum(map(len, groups.values())), len(set().union(*groups.values())))
 
+    def test_native_archive_name_markers_preserve_order_and_object_paths(self):
+        with _esp_idf_workspace({}):
+            Path("config").mkdir(); Path("generated").mkdir()
+            plan = EspIdfCompilePlan(dict(output="plan", directory="config", generated="generated", files=[], nodes={},
+                compiler="target-gcc", tool_environment={}, objects="objects", archives="archives"),
+                {"components": {}}, {"$IDF": "sdk", "$GEN": "config"})
+            original = ["objects/second/unit.o", "objects/first/unit.o"]
+            native = ["unit.c.obj", "unit.c.obj"]
+            plan.archive("libmain.a", original, native)
+            key = hashlib.sha256(b"libmain.a").hexdigest()
+            recipe = json.loads((Path("plan/archive") / key / "libmain.a.json").read_text())
+            self.assertEqual(recipe["members"], original)
+            self.assertEqual(recipe["member_names"], native)
+            self.assertTrue((Path("plan/member_names") / key / "0/unit.c.obj/second/unit.o").is_file())
+            self.assertTrue((Path("plan/member_names") / key / "1/unit.c.obj/first/unit.o").is_file())
+
     @unittest.skipIf(
         os.name == "nt", "Symlink creation requires an explicit Windows capability"
     )

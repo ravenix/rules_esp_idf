@@ -298,6 +298,7 @@ class EspIdfCmakeProjection:
         self.components[key] = {
             "groups": groups,
             "members": members,
+            "member_names": {self.objects[path]: Path(path).name for path in self.archive_edges[key]["inputs"]},
             "object_archives": [],
         }
 

@@ -380,19 +380,22 @@ class EspIdfCompilePlan:
             for identity in sorted({group for binding in bindings for group in sets[binding]}):
                 self.marker(self.output / "bindings" / unit / identity)
 
-    def archive(self, name, members):
+    def archive(self, name, members, member_names=None):
         key = hashlib.sha256(name.encode()).hexdigest()
         for member in members:
             relative = Path(member).relative_to(self.spec["objects"])
             self.marker(self.output / "members" / key / relative)
-        esp_idf_write_json(
-            self.output / "archive" / key / (name + ".json"),
-            dict(
-                compiler=self.spec["compiler"],
-                members=members,
-                tool_environment=self.spec["tool_environment"],
-            ),
-        )
+        recipe = dict(compiler=self.spec["compiler"], members=members, tool_environment=self.spec["tool_environment"])
+        if member_names is not None:
+            if len(member_names) != len(members):
+                raise ValueError("Native archive member names differ from its member list")
+            recipe["member_names"] = member_names
+            for index, (member, native_name) in enumerate(zip(members, member_names)):
+                if not native_name or Path(native_name).name != native_name or native_name in (".", "..") or "\\" in native_name or ":" in native_name:
+                    raise ValueError("Invalid native archive member name: " + native_name)
+                relative = Path(member).relative_to(self.spec["objects"])
+                self.marker(self.output / "member_names" / key / str(index) / native_name / relative)
+        esp_idf_write_json(self.output / "archive" / key / (name + ".json"), recipe)
         output = str(Path(self.spec["archives"]) / name)
         esp_idf_write_response(
             self.output / "arguments" / "archive" / key / "command.rsp",

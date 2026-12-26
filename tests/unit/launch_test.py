@@ -66,6 +66,28 @@ class EspIdfLaunchTest(unittest.TestCase):
                 ["before.rsp", "after.rsp"], {}, sorted(spec["macro_files"].items()))
             self.assertEqual(Path("objects/json.o").read_bytes(), Path("objects/response.o").read_bytes())
 
+    @unittest.skipUnless(ESP_IDF_COMPILER, "requires an explicitly selected GCC")
+    def test_native_archive_names_preserve_sdk_linker_selectors_and_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
+            Path("src").mkdir(); Path("objects/one").mkdir(parents=True); Path("objects/two").mkdir(parents=True)
+            for name in ("one", "two"):
+                Path("src/" + name + ".c").write_text("int " + name + "(void) { return 1; }\n")
+                subprocess.run([ESP_IDF_COMPILER, "-ffunction-sections", "-c", "src/" + name + ".c", "-o", "objects/" + name + "/unit.o"], check=True)
+            members = ["objects/one/unit.o", "objects/two/unit.o"]
+            native = ["unit.c.obj", "unit.c.obj"]
+            spec = dict(compiler=ESP_IDF_COMPILER, members=members, member_names=native,
+                        output="libmain.a", tool_environment={})
+            launch.esp_idf_archive_action(spec)
+            ar = launch.esp_idf_driver(ESP_IDF_COMPILER, "ar")
+            self.assertEqual(subprocess.check_output([ar, "t", "libmain.a"], text=True).splitlines(), native)
+            launch.esp_idf_response_action("build_archive", "response.a", ar, ["unused.rsp"], {}, member_names=list(zip(native, members)))
+            self.assertEqual(Path("libmain.a").read_bytes(), Path("response.a").read_bytes())
+            Path("selector.ld").write_text("SECTIONS { .sdk_selected : { *libmain.a:unit.c*(.text .text.*) } } INSERT BEFORE .text;\n")
+            subprocess.run([ESP_IDF_COMPILER, "-r", "-nostdlib", "-Wl,-T,selector.ld", "-Wl,--whole-archive", "libmain.a", "-Wl,--no-whole-archive", "-o", "selected.o"], check=True)
+            sections = subprocess.check_output([launch.esp_idf_driver(ESP_IDF_COMPILER, "objdump"), "-h", "selected.o"], text=True)
+            selected = next(line.split() for line in sections.splitlines() if ".sdk_selected" in line)
+            self.assertGreater(int(selected[2], 16), 0)
+
     def test_response_quoting_and_nested_files(self):
         with tempfile.TemporaryDirectory() as directory, _esp_idf_directory(directory):
             arguments = [

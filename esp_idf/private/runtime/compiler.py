@@ -22,8 +22,9 @@ def esp_idf_main():
         names = ("command",) if kind == "archive" else ("before", "after")
         operands = sys.argv[4:]
         if len(operands) % 2:
-            raise ValueError("Expected SDK macro name/File operand pairs")
-        esp_idf_response_action(operation, output, bindings[role], [str(directory / (name + ".rsp")) for name in names], bindings["environment"], list(zip(operands[::2], operands[1::2])))
+            raise ValueError("Expected SDK name/File operand pairs")
+        pairs = list(zip(operands[::2], operands[1::2]))
+        esp_idf_response_action(operation, output, bindings[role], [str(directory / (name + ".rsp")) for name in names], bindings["environment"], macro_files=pairs if kind == "compile" else (), member_names=pairs if kind == "archive" else ())
     else:
         spec = json.loads(Path(recipe).read_text(encoding="utf-8"))
         spec["output"] = output

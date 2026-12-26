@@ -83,12 +83,16 @@ def _esp_idf_archive_expansion(template_ctx, *, input_directories, output_direct
     plan = input_directories["plan"]
     objects = input_directories["objects"]
     files = {_esp_idf_relative(file, objects.directory): file for file in objects.children}
-    members, recipes, responses = {}, [], {}
+    members, recipes, responses, member_names = {}, [], {}, {}
     for file in plan.children:
         relative = _esp_idf_relative(file, plan.directory)
         parts = relative.split("/", 2)
         if parts[0] == "members":
             members.setdefault(parts[1], []).append(_esp_idf_file(files, parts[2]))
+        elif parts[0] == "member_names":
+            index, _, value = parts[2].partition("/")
+            name, _, member = value.partition("/")
+            member_names.setdefault(parts[1], []).append((int(index), name, _esp_idf_file(files, member)))
         elif parts[0] == "archive":
             recipes.append((parts[1], parts[2][:-5], file))
         elif parts[0] == "arguments":
@@ -97,12 +101,15 @@ def _esp_idf_archive_expansion(template_ctx, *, input_directories, output_direct
         output = template_ctx.declare_file(relative, directory = output_directories["archives"])
         arguments = json.decode(additional_params["arguments"]) + ["esp_idf_build_archive", recipe.path, output.path]
         supports = []
+        native_members = sorted(member_names.get(identity, []))
+        for _, name, member in native_members:
+            arguments += [name, member.path]
         if "ar" in tools:
             supports = [_esp_idf_file(responses, "arguments/archive/" + identity + "/command.rsp")]
         template_ctx.run(
             executable = tools["python"],
             arguments = arguments,
-            inputs = [recipe] + supports + members.get(identity, []),
+            inputs = [recipe] + supports + members.get(identity, []) + [member for _, _, member in native_members],
             tools = [tools["runtime"], tools["distribution"]],
             outputs = [output],
             progress_message = "ESP-IDF archive " + relative + " " + additional_params["label"],

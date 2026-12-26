@@ -1324,5 +1324,23 @@ class EspIdfProjectArtifactTest(unittest.TestCase):
                 build_system.esp_idf_artifact_recipes(root, snapshot)
 
 
+class EspIdfNativeArchiveIdentityTest(unittest.TestCase):
+    def test_native_member_names_come_from_declared_ninja_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = [str(root / name / "unit.c") for name in ("first", "second")]
+            outputs = ["native/first/unit.c.obj", "native/second/custom.member"]
+            snapshot = Namespace(model={"paths": {"source": str(root)}}, targets={}, edges=[
+                *[dict(rule="C_COMPILER__fixture", inputs=[source], outputs=[output]) for source, output in zip(sources, outputs)],
+                dict(rule="C_STATIC_LIBRARY_LINKER__fixture", inputs=outputs, outputs=["libmain.a"])])
+            projection = cmake.EspIdfCmakeProjection(root, ninja.EspIdfPaths({"$IDF": root}), snapshot, "")
+            projection.compiler_edges()
+            projection.components = {}
+            projection.component(dict(artifacts=[dict(path="libmain.a")], compileGroups=[dict(language="C")],
+                sources=[dict(path=source, compileGroupIndex=0) for source in sources]))
+            self.assertEqual(projection.components["libmain.a"]["member_names"],
+                {"$IDF/first/unit.c": "unit.c.obj", "$IDF/second/unit.c": "custom.member"})
+
+
 if __name__ == "__main__":
     unittest.main()

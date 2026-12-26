@@ -697,7 +697,8 @@ class EspIdfPlanningSession:
         if set(objects) != set(description["members"]):
             raise ValueError("Archive members differ from configured model: " + key)
         self.archives[key] = self.plan.archive(
-            key, [objects[name] for name in description["members"]]
+            key, [objects[name] for name in description["members"]],
+            [description["member_names"][name] for name in description["members"]] if "member_names" in description else None,
         )
         self.members[key] = objects
 

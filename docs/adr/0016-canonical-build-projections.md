@@ -60,6 +60,23 @@ also precludes newer dynamic subdirectory APIs. A future alternative requires
 representative end-to-end timing and a complete explicit-input correctness proof.
 Templates create no labels.
 
+## Native Archive Member Identity
+
+SDK linker scripts can select members by their CMake names, for example
+`*libmain.a:esp_tee_panic.c*`. CMake's declared Ninja archive inputs supply exact,
+ordered member basenames. SDK/imported archive recipes retain that identity;
+compiled object paths and per-unit compiler actions keep their existing names.
+Module-native archives retain their existing naming protocol.
+
+Projected markers bind ordered native names to the same declared object Files.
+The existing archive worker creates archive-local copies with those basenames,
+then invokes the selected SDK archiver. Fresh deterministic quick append plus a
+symbol index preserves duplicate basenames and native member order. Copies live
+only for that archive action; there are no shared aliases, input metadata changes,
+SDK mutations, persistent caches or new target labels. The cost is proportional
+to the affected archive's members and occurs only on an archive cache miss.
+SDK linker scripts remain unchanged, including their IRAM/DRAM placement rules.
+
 ## Link And Conversion Boundary
 
 A separate lexical linker-reference index prevents ordinary native body bytes

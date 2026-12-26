@@ -71,7 +71,32 @@ def esp_idf_unit_action(spec):
     )
 
 
+def _esp_idf_named_archive(compiler, output, members, environment):
+    import shutil
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="esp-idf-archive-members-") as temporary:
+        aliases = []
+        for index, (name, source) in enumerate(members):
+            if not name or Path(name).name != name or name in (".", "..") or "\\" in name or ":" in name or "\0" in name:
+                raise ValueError("Invalid native archive member name")
+            target = Path(temporary) / str(index) / name
+            target.parent.mkdir()
+            shutil.copyfile(source, target)
+            aliases.append(str(target))
+        Path(output).unlink(missing_ok=True)
+        # Origin: SDK CMake's fresh archive + `ar qc` followed by ranlib.
+        # Rationale: q preserves repeated native basenames; s emits its symbol
+        # index, while D retains the module's deterministic archive metadata.
+        esp_idf_run(compiler, output, ["qcsD", output, *aliases], environment)
+
+
 def esp_idf_archive_action(spec):
+    if "member_names" in spec:
+        if len(spec["member_names"]) != len(spec["members"]):
+            raise ValueError("Native archive names differ from its member list")
+        _esp_idf_named_archive(esp_idf_driver(spec["compiler"], "ar"), spec["output"], list(zip(spec["member_names"], spec["members"])), spec["tool_environment"])
+        return
     esp_idf_run(
         esp_idf_driver(spec["compiler"], "ar"),
         spec["output"],
@@ -80,7 +105,7 @@ def esp_idf_archive_action(spec):
     )
 
 
-def esp_idf_response_action(operation, output, compiler, support, environment, macro_files=()):
+def esp_idf_response_action(operation, output, compiler, support, environment, macro_files=(), member_names=()):
     # Entry bindings refer to declared tool/argument artifacts. The recipe stays
     # an input for JSON-only custom runtimes; this path does not interpret it.
     if operation == "build_unit":
@@ -92,6 +117,9 @@ def esp_idf_response_action(operation, output, compiler, support, environment, m
             "@" + after,
         ]
     else:
+        if member_names:
+            _esp_idf_named_archive(compiler, output, member_names, environment)
+            return
         (response,) = support
         command = ["@" + response]
     esp_idf_run(compiler, output, command, environment)
