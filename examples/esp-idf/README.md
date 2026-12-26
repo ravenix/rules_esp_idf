@@ -66,3 +66,7 @@ in `srcs`. Only supported C/C++/assembly extensions compile independently.
 For external or generated headers under `include`, `includes = ["include"]`
 suffices: the rule projects actual execution paths internally from declared Files.
 Ambiguous directory matches fail; header membership alone exports no parent path.
+
+Additional independent feature examples:
+
+- [SPIFFS, raw FATFS and wear-levelling FATFS images](storage/filesystem_images/README.md)

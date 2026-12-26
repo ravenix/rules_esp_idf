@@ -1,0 +1,4 @@
+factory,app,factory,0x10000,1M
+spiffs,data,spiffs,,128K
+fat_raw,data,fat,,128K
+fat_wl,data,fat,,128K

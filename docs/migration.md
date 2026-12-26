@@ -5,6 +5,8 @@ This guide defines a standalone consumer through public rules. The
 [minimal example](../examples/minimal) and [upstream examples](../examples/esp-idf)
 contain complete independent projects.
 
+<a id="acquire-original-application-sources"></a>
+
 ## Declare Sources And SDK
 
 Select the development module from its private Git repository:

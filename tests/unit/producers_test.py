@@ -19,7 +19,7 @@ from esp_idf.private.importer.producers import (
     esp_idf_native_producers,
 )
 from esp_idf.private.runtime.build import esp_idf_generator_plan_action, esp_idf_native_requirements, esp_idf_producer_support
-from esp_idf.private.runtime.producers import esp_idf_execute_producers, esp_idf_generator_action
+from esp_idf.private.runtime.producers import esp_idf_execute_producers, esp_idf_generator_action, esp_idf_timestamped_script
 
 
 class EspIdfProducerTest(unittest.TestCase):
@@ -46,6 +46,26 @@ class EspIdfProducerTest(unittest.TestCase):
         updated = {source: esp_idf_cmake_input_token(relative) for source, relative in sorted(inputs.items())}
         self.assertEqual(original["source.csv"], updated["source.csv"])
         self.assertNotEqual(updated["another.pem"], updated["source.csv"])
+
+    def test_native_fatfs_requires_cacheable_timestamps_for_both_generator_variants(self):
+        for name in ("fatfsgen.py", "wl_fatfsgen.py"):
+            with self.subTest(name=name):
+                command = self.command(self.sdk / "components/fatfs" / name, self.sdk, "--output_file=" + str(self.build / "filesystem.bin"))
+                recipe = esp_idf_command_sequence(command, self.build, self.paths)
+                self.assertTrue(recipe[0]["file_metadata"])
+                recipe = esp_idf_command_sequence(command + " --use_default_datetime", self.build, self.paths)
+                self.assertIn("--use_default_datetime", recipe[0]["argv"])
+                self.assertNotIn("file_metadata", recipe[0])
+
+    def test_explicit_timestamp_is_utc_and_never_uses_host_ctime(self):
+        script = self.sdk / "timestamp.py"
+        output = self.root / "timestamp.txt"
+        script.write_text('from datetime import datetime\nfrom pathlib import Path\nimport os, sys\nPath(sys.argv[1]).write_text(datetime.fromtimestamp(os.path.getctime("does-not-exist")).isoformat())\n')
+        # Fixture input: Unix seconds for 2000-01-01 UTC, independent of host TZ.
+        esp_idf_timestamped_script(946684800, str(script), [str(output)])
+        self.assertEqual(output.read_text(), "2000-01-01T00:00:00")
+        with self.assertRaises(FileNotFoundError):
+            os.path.getctime("does-not-exist")
 
     def test_native_commands_preserve_quoted_operators_and_order(self):
         command = shlex.join(["cd", str(self.build)]) + " && " + self.command(self.sdk / "producer.py", "a && b", "x;y", "")
@@ -244,6 +264,35 @@ class EspIdfProducerTest(unittest.TestCase):
         self.assertEqual(artifacts["calibration"]["source"], "$IDF/payload.bin")
         self.assertEqual(artifacts["calibration"]["binding"], "file")
 
+    def test_registered_utility_output_uses_exact_file_operand_and_not_sentinel(self):
+        output = self.build / "filesystem.bin"
+        utility = self.edge(["component/CMakeFiles/arbitrary_generator"],
+                            command=self.command(self.sdk / "not_a_known_generator.py", "8192", self.sdk, output))
+        # A device target must never be decoded/executed while finding this binding.
+        device = self.edge(["CMakeFiles/flash"], command="/undeclared/device-tool --write")
+        targets = {"generator": dict(type="UTILITY", name="arbitrary_generator", paths=dict(build="component")),
+                   "flash": dict(type="UTILITY", name="flash", paths=dict(build="."))}
+        (self.build / "flasher_args.json").write_text(json.dumps(dict(
+            flash_files={"0x30000": "filesystem.bin"},
+            filesystem=dict(offset="0x30000", file="filesystem.bin", encrypted="false"))))
+        profile = dict(components={})
+        esp_idf_native_producers(self.build, self.paths, SimpleNamespace(edges=[utility, device], targets=targets), profile)
+        self.assertEqual(profile["artifacts"][0]["binding"], "producer")
+        self.assertEqual(list(profile["native_producers"]), ["$GEN/filesystem.bin"])
+        self.assertEqual(profile["native_producers"]["$GEN/filesystem.bin"]["outputs"], ["$GEN/filesystem.bin"])
+
+    def test_utility_output_binding_rejects_ambiguity_and_ignores_nonutility_commands(self):
+        output = self.build / "filesystem.bin"
+        edges = [self.edge(["CMakeFiles/first"], command=self.command(self.sdk / "create.py", output)),
+                 self.edge(["CMakeFiles/second"], command=self.command(self.sdk / "consume.py", output))]
+        targets = [dict(type="UTILITY", name=name, paths=dict(build=".")) for name in ("first", "second")]
+        graph = EspIdfProducerGraph(self.build, self.paths, edges)
+        with self.assertRaisesRegex(ValueError, "Ambiguous native publication producer"):
+            graph.bind_publication_output("$GEN/filesystem.bin", targets)
+        graph = EspIdfProducerGraph(self.build, self.paths, edges)
+        graph.bind_publication_output("$GEN/filesystem.bin", [])
+        self.assertNotIn("$GEN/filesystem.bin", graph.edges)
+
     def test_absent_native_ota_needs_no_flash_manifest(self):
         profile = dict(components={})
         esp_idf_native_producers(self.build, self.paths, SimpleNamespace(edges=[]), profile)
@@ -408,6 +457,21 @@ class EspIdfProducerTest(unittest.TestCase):
         self.assertIn(b"$IDF/b.py", second[changed[0]])
         for path in Path("plan/inputs").rglob("*.py"):
             self.assertNotIn("inactive", path.as_posix())
+
+        # Declared filesystem metadata reaches only its producer recipe.
+        spec["stage"] = "publication"
+        profile["artifacts"] = [dict(role="flash", binding="producer", output="$GEN/" + name + ".S") for name in ("a", "b")]
+        recipes["$GEN/a.S"]["commands"][0]["file_metadata"] = True
+        with self.assertRaisesRegex(ValueError, "FATFS PRESERVE_TIME"):
+            plan()
+        # Explicit fixture epochs differ by one second, not a host clock read.
+        spec["file_timestamp"] = 946684800
+        first = plan()
+        spec["file_timestamp"] += 1
+        second = plan()
+        changed = [name for name in first if first[name] != second[name]]
+        self.assertEqual(len(changed), 1)
+        self.assertIn(b"$IDF/a.py", second[changed[0]])
 
     def test_publication_recipe_excludes_unread_configuration_and_has_an_index(self):
         original = Path.cwd()

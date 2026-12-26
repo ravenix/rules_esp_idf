@@ -46,7 +46,7 @@ def _esp_idf_config_impl(ctx):
     cmake_resources = esp_idf_cmake_resources(description.label, description.cmake_inputs, project = project)
     model = ctx.actions.declare_file("_esp_idf_internal/" + ctx.label.name + "/model.json")
     directory = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + "/configuration")
-    config = EspIdfConfigInfo(sdk = sdk, model = model, directory = directory, files = depset([model, directory]), declarations = declarations, imports = imports, chip = chip, project = project, catalogs = catalogs, cmake_resources = cmake_resources, kconfig_inputs = kconfig_inputs, kconfig_roots = roots, native_publication = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + "/native_publication"))
+    config = EspIdfConfigInfo(sdk = sdk, model = model, directory = directory, files = depset([model, directory]), declarations = declarations, imports = imports, chip = chip, project = project, catalogs = catalogs, cmake_resources = cmake_resources, kconfig_inputs = kconfig_inputs, kconfig_roots = roots, native_publication = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + "/native_publication"), file_timestamp = getattr(ctx.attr, "file_timestamp", -1))
     if any([file.is_directory for file in ctx.files.defaults]):
         fail("defaults requires regular Files, not config targets or directory artifacts")
     defaults = [file.path for file in ctx.files.defaults]
@@ -61,12 +61,14 @@ def _esp_idf_config_impl(ctx):
     esp_idf_build_action(ctx, config, "configure", values, inputs + depset(transitive = source_inputs).to_list(), [model, directory], "EspIdfConfigure")
     esp_idf_publication_generators(ctx, config)
     table = esp_idf_layout_action(ctx, config)
-    return [config, table, DefaultInfo(files = config.files), OutputGroupInfo(esp_idf_partition_table = depset([table.binary]), esp_idf_layout_evidence = depset([table.descriptor]))]
+    return [config, table, DefaultInfo(files = config.files), OutputGroupInfo(esp_idf_partition_table = depset([table.binary]), esp_idf_layout_evidence = depset([table.descriptor]), esp_idf_native_publication = depset([config.native_publication]))]
 
 esp_idf_config = rule(implementation = _esp_idf_config_impl, attrs = {
     "sdk": attr.label(mandatory = True, providers = [EspIdfSdkSourceInfo]),
     "project": attr.label(mandatory = True, providers = [EspIdfProjectInfo]),
     "build_system": attr.string(mandatory = True, values = ["v1", "v2"]),
     "defaults": attr.label_list(allow_files = True),
+    # Unix seconds are explicit content metadata; -1 means no metadata binding.
+    "file_timestamp": attr.int(default = -1, doc = "Explicit UTC Unix timestamp for FATFS PRESERVE_TIME inputs. Negative means undeclared; host ctime is never used for this mode. This affects data producers only."),
     "_chip": attr.label(default = "//:chip", providers = [EspIdfChipSettingInfo]),
 }, toolchains = [ESP_IDF_EXECUTION_TYPE])

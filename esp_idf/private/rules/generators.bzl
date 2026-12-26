@@ -47,6 +47,8 @@ def esp_idf_generator_actions(ctx, configuration, sources, nodes, roots, generat
     plan = ctx.actions.declare_directory("_esp_idf_internal/" + ctx.label.name + ("/" + stage + "_generator_plan"))
     selection = esp_idf_configuration_declarations(nodes, roots)
     values = dict(model = configuration.model.path, directory = configuration.directory.path, output = plan.path, nodes = selection.nodes, roots = selection.roots, stage = stage)
+    if stage == "publication" and getattr(configuration, "file_timestamp", -1) >= 0:
+        values["file_timestamp"] = configuration.file_timestamp
 
     # The planner serializes paths from the model. Actual producers below bind
     # the complete original Files; their bytes are not planner inputs.

@@ -99,6 +99,7 @@ class EspIdfArchiveTest(unittest.TestCase):
             )
         )
         projects = [
+            "storage/filesystem_images",
             "get-started/hello_world",
             "storage/nvs/nvs_rw_value",
             "cxx/exceptions",

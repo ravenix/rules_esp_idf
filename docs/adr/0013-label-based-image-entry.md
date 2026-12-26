@@ -34,6 +34,21 @@ compilation. Registration alone does not execute these actions. Normal config
 DefaultInfo contains only model/support outputs; normal image DefaultInfo contains
 only ELF/MAP/BIN.
 
+The config's `esp_idf_native_publication` output group requests its native data
+producers without an image compilation dependency. A registered output may be
+written by a CMake utility command without native OUTPUT/BYPRODUCTS metadata.
+Only a unique exact file operand in a UTILITY target from the same snapshot can
+establish that binding. Ambiguous matches fail. Utility command sentinels do not
+become regular outputs, and target/script/partition names do not select producers.
+Unregistered utility commands remain outside the publication demand.
+
+Publication inputs that use FATFS PRESERVE_TIME require an explicit nonnegative
+UTC Unix `file_timestamp` on the config. The SDK generator consumes this declared
+uniform file/directory metadata through a scoped adapter instead of host ctime.
+It remains a separate publication-plan input, excluded from Configure and compiler
+inputs. Standard SDK timestamp mode receives no extra binding. No persistent input
+view, input-file mutation or private timestamp cache is introduced.
+
 Native Kconfig selects PARTITION_TABLE_FILENAME and CMake determines the actual
 CSV and producer closure. Standard tables belong to the SDK inventory; custom
 resources are explicit project `cmake_inputs`. Logical paths follow their project

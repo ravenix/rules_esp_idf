@@ -59,7 +59,16 @@ def esp_idf_command_sequence(command, build, paths):
             raise ValueError("Undeclared native producer executable: " + args[0])
         if executable == "$PYTHON" and any(Path(arg).name in ("espsecure.py", "espsecure") or arg == "sign-data" for arg in args):
             raise ValueError("Native signing requires an explicit supported signing contract")
-        result.append(dict(argv=[executable] + [paths.normalize(arg) for arg in args[1:]], cwd=paths.normalize(str(directory))))
+        normalized = [executable] + [paths.normalize(arg) for arg in args[1:]]
+        # SDK components/fatfs/project_include.cmake omits this option for
+        # PRESERVE_TIME. fatfsgen reads host ctime, which is not a Bazel File
+        # digest input. The publication planner must bind explicit metadata.
+        command = dict(argv=normalized, cwd=paths.normalize(str(directory)))
+        if executable == "$PYTHON" and len(normalized) > 1 and normalized[1] in (
+            "$IDF/components/fatfs/fatfsgen.py", "$IDF/components/fatfs/wl_fatfsgen.py"
+        ) and "--use_default_datetime" not in normalized:
+            command["file_metadata"] = True
+        result.append(command)
     if not result:
         raise ValueError("Native producer contains no command")
     return result
@@ -189,6 +198,45 @@ class EspIdfProducerGraph:
             self.resolve(source)
         return {key: self.recipes[key] for key in sorted(self.recipes)}
 
+    def bind_publication_output(self, logical, targets):
+        """Bind a registered File written by a CMake utility command.
+
+        add_custom_target has a Ninja command sentinel, not a file output. The
+        SDK's explicit flash registration supplies the actual output contract.
+        Match its exact operand in one utility command; never select by script,
+        partition name or target-name convention. Ambiguous bindings fail.
+        """
+        if logical in self.edges or not logical.startswith("$GEN/"):
+            return
+        sentinels = set()
+        for target in targets:
+            if target["type"] == "UTILITY":
+                directory = target.get("paths", {}).get("build", ".")
+                sentinels.add(self.logical(str(Path(directory) / "CMakeFiles" / target["name"])))
+        candidates = []
+        seen = set()
+        for output, edge in self.edges.items():
+            if output not in sentinels or edge["rule"] != "CUSTOM_COMMAND" or id(edge) in seen:
+                continue
+            seen.add(id(edge))
+            words = esp_idf_split_command(edge["variables"].get("COMMAND", ""))
+            operands = []
+            for value in words[1:]:
+                try:
+                    operands.append(self.paths.normalize(value.split("=", 1)[-1]))
+                except ValueError:
+                    # Other utility targets can contain operator paths. Their
+                    # commands are irrelevant; resolve() validates a selected one.
+                    continue
+            if logical in operands:
+                candidates.append(edge)
+        if len(candidates) > 1:
+            raise ValueError("Ambiguous native publication producer: " + logical)
+        if candidates:
+            # The utility's sentinel is not a regular output. Only the File
+            # explicitly registered for publication belongs to this recipe.
+            self.edges[logical] = dict(candidates[0], outputs=[logical.removeprefix("$GEN/")])
+
 
 def esp_idf_producer_closure(recipes, outputs):
     """Project one demand from the shared output index, including multi-outputs."""
@@ -243,6 +291,7 @@ def esp_idf_native_producers(build, paths, snapshot, profile):
             if artifact["binding"] == "producer":
                 if artifact["encrypted"]:
                     raise ValueError("Encrypted native publication requires an explicit supported encryption contract")
+                graph.bind_publication_output(artifact["output"], getattr(snapshot, "targets", {}).values())
                 if artifact["output"] not in graph.edges:
                     # A registered source File is a binding, not a native build target.
                     artifact["binding"] = "file"

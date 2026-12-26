@@ -930,6 +930,25 @@ worker-selected tools; scripts/data use declared File bindings. Unknown executab
 unsupported shell syntax, missing/duplicate/cyclic producers and escaped outputs fail.
 Native signing requires a separate supported key/execution contract.
 
+Registered publication Files may also be written by a CMake UTILITY target without
+an OUTPUT/BYPRODUCTS declaration, as used by the SDK SPIFFS generator. The importer
+binds the exact registered output operand to one utility command from the same
+File API/Ninja snapshot. Multiple matching commands fail; no script, partition or
+target name selects the producer. The utility command's Ninja sentinel is not a
+regular output. Existing output-addressed producers retain their identities.
+`esp_idf_config` exposes `esp_idf_native_publication` for requesting these native
+data artifacts without compiling firmware. Imported source/resource inventories
+remain conservative Configure inputs; stable projected recipes preserve downstream
+reuse when that configuration repeats.
+
+FATFS raw and wear-levelling producers use the same binding. SDK default timestamps
+remain unchanged. For `PRESERVE_TIME`, declare `esp_idf_config(file_timestamp = ... )`
+with nonnegative UTC Unix seconds. This explicitly supplies one timestamp for the
+input files/directories; it does not preserve undeclared host ctime. The SDK's FATFS
+generator receives that metadata through a scoped Python adapter, with UTC date
+conversion on every host. Missing metadata fails before generation. The setting is
+bound only to affected publication recipes, outside Configure and firmware actions.
+
 Compile-order phony aliases may name CMake-created directories whose `OBJECT_DIR`
 metadata matches actual compiler outputs. These build-tree directories introduce
 no generated File or recipe. Missing/unrelated paths and direct generator File

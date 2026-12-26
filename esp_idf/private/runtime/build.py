@@ -608,6 +608,11 @@ def esp_idf_generator_plan_action(spec):
         emit("configuration", dict(copies=support, tool_environment={}), support.values(), support)
     for group in groups:
         projected = {value: recipes[value] for value in sorted(group)}
+        if any(command.get("file_metadata") for recipe in projected.values() for command in recipe["commands"]):
+            timestamp = spec.get("file_timestamp")
+            if type(timestamp) is not int or timestamp < 0:
+                raise ValueError("FATFS PRESERVE_TIME requires an explicit esp_idf_config(file_timestamp=...) in UTC Unix seconds")
+            projected = {value: dict(recipe, commands=[dict(command, file_timestamp=timestamp) if command.get("file_metadata") else command for command in recipe["commands"]]) for value, recipe in projected.items()}
         identity = hashlib.sha256("\n".join(sorted(group)).encode()).hexdigest()
         text = json.dumps(projected, sort_keys=True)
         bindings = {token: root for token, root in roots.items() if token in text or token in ("$GEN", "$PYTHON", "$CMAKE")}

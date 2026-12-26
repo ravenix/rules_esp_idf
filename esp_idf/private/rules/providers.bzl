@@ -10,7 +10,7 @@ EspIdfToolsetInfo = provider("Execution tools selected from SDK metadata.", fiel
 EspIdfSdkSourceInfo = provider("Chip-independent SDK source identity, independent of execution platforms.", fields = ["root", "files", "release", "identity"])
 EspIdfImportInfo = provider("Explicit CMake component source declaration.", fields = ["name", "identity", "root", "files"])
 EspIdfDeclarationInfo = provider("Native BUILD component graph, interpreted after configuration.", fields = ["roots", "nodes", "files", "manifests", "imports"])
-EspIdfConfigInfo = provider("BUILD-owned CMake model including resolved project metadata, and immutable image bindings.", fields = ["sdk", "model", "directory", "files", "declarations", "imports", "chip", "project", "catalogs", "cmake_resources", "kconfig_inputs", "kconfig_roots", "native_publication"])
+EspIdfConfigInfo = provider("BUILD-owned CMake model including resolved project metadata, and immutable image bindings.", fields = ["sdk", "model", "directory", "files", "declarations", "imports", "chip", "project", "catalogs", "cmake_resources", "kconfig_inputs", "kconfig_roots", "native_publication", "file_timestamp"])
 
 EspIdfCompilationInfo = provider("Execution-generated plan and individually compiled object/archive trees.", fields = {"plan": "Compile/archive recipes and input bindings.", "generated": "Supported generated compilation sources.", "objects": "Object tree produced by individual compiler actions.", "archives": "Component archive tree produced by individual archiver actions.", "index": "Relocatable archive and selected-link metadata."})
 

@@ -71,7 +71,14 @@ def esp_idf_execute_producers(recipes, roots, destination, support=None, input_n
                         relative.update({token: os.path.relpath(path, cwd) for token, path in aliases.items()})
                         relative["$GEN"] = os.path.relpath(build, cwd)
                         argv = [esp_idf_expand(command["argv"][0], bindings)] + [esp_idf_expand(value, relative) for value in command["argv"][1:]]
-                        result = subprocess.run(argv, cwd=cwd, env=environment)
+                        command_environment = environment
+                        if command["argv"][0] == "$PYTHON" and len(argv) > 1 and not argv[1].startswith("-"):
+                            mode = ["--timestamp", str(command["file_timestamp"])] if "file_timestamp" in command else ["--script"]
+                            argv = [sys.executable, "-m", "esp_idf.private.runtime.producers", *mode, *argv[1:]]
+                            python_paths = environment.get("PYTHONPATH", "").split(os.pathsep) if environment.get("PYTHONPATH") else []
+                            python_paths += [os.path.abspath(path or ".") for path in sys.path]
+                            command_environment = dict(environment, PYTHONPATH=os.pathsep.join(dict.fromkeys(python_paths)))
+                        result = subprocess.run(argv, cwd=cwd, env=command_environment)
                         if result.returncode:
                             raise ValueError("Native producer failed for " + key + ": " + str(result.returncode))
                     for logical in identity:
@@ -99,3 +106,41 @@ def esp_idf_generator_action(spec, destination):
             shutil.copyfile(source, target)
     else:
         esp_idf_execute_producers(spec["recipes"], spec["execution_roots"], destination, spec["support"], spec.get("input_names"))
+
+
+def esp_idf_timestamped_script(timestamp, script, arguments):
+    """Preserve a script's declared import directory, with optional UTC metadata."""
+    from contextlib import nullcontext
+    import datetime
+    import runpy
+    from unittest.mock import patch
+
+    if timestamp is not None and (type(timestamp) is not int or timestamp < 0):
+        raise ValueError("Native file timestamp must be nonnegative UTC Unix seconds")
+    original_datetime = datetime.datetime
+
+    class EspIdfUtcDatetime(original_datetime):
+        @classmethod
+        def fromtimestamp(cls, value, tz=None):
+            result = original_datetime.fromtimestamp(value, tz or datetime.timezone.utc)
+            return result if tz else result.replace(tzinfo=None)
+
+    previous = sys.argv, sys.path[:]
+    try:
+        sys.argv = [script, *arguments]
+        sys.path.insert(0, str(Path(script).absolute().parent))
+        ctime = patch("os.path.getctime", return_value=timestamp) if timestamp is not None else nullcontext()
+        utc = patch("datetime.datetime", EspIdfUtcDatetime) if timestamp is not None else nullcontext()
+        with ctime, utc:
+            runpy.run_path(script, run_name="__main__")
+    finally:
+        sys.argv, sys.path[:] = previous
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--timestamp":
+        esp_idf_timestamped_script(int(sys.argv[2]), sys.argv[3], sys.argv[4:])
+    elif sys.argv[1] == "--script":
+        esp_idf_timestamped_script(None, sys.argv[2], sys.argv[3:])
+    else:
+        raise ValueError("Unsupported native script adapter mode")

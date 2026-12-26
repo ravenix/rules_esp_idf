@@ -1,0 +1,46 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_config", "esp_idf_import_project")
+
+esp_idf_import_project(
+    name = "project",
+    srcs = ["@esp_idf_example_sources//:examples/get-started/hello_world/main/hello_world_main.c"] + glob([
+        "main/**",
+        "spiffs/**",
+        "fatfs/**",
+    ]),
+    cmake_inputs = ["partitions.csv"],
+    cmake_lists = "CMakeLists.txt",
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v1",
+    defaults = ["sdkconfig.defaults"],
+    # Explicit UTC 2000-01-01; content metadata replaces undeclared host ctime.
+    file_timestamp = 946684800,
+    project = ":project",
+    sdk = "@example_sdk//:sdk",
+)
+
+filegroup(
+    name = "images",
+    srcs = [":configuration"],
+    output_group = "esp_idf_native_publication",
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "CMakeLists.txt",
+        "MODULE.bazel",
+        "README.md",
+        "fatfs/message.txt",
+        "main/CMakeLists.txt",
+        "partitions.csv",
+        "sdkconfig.defaults",
+        "spiffs/message.txt",
+    ],
+    visibility = ["//visibility:public"],
+)
