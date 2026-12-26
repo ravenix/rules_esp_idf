@@ -58,3 +58,5 @@ TEE ownership, with the corresponding cache and authorization boundaries.
 - [ADR 0018: Signed Artifact Boundaries](0018-signed-artifact-boundaries.md)
 - [0019: Plaintext packages and operator flash encryption](0019-flash-encryption-operator-boundary.md)
 - [0020: Explicit independent ESP-TEE images](0020-independent-tee-images.md)
+
+- [Native host testing](0022-bazel-native-host-testing.md) defines optional SDK Unity and Bazel-owned execution.

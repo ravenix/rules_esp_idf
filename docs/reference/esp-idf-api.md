@@ -205,6 +205,7 @@ repository names and private descriptors are not public interfaces.
 | Repository | Supported labels |
 |---|---|
 | `@<sdk>` | `//:sdk`, `//:constraints`, `//:components`, `//components:<name>`, `//:bootloader`, and SDK-dependent `//:tee` |
+| `@<sdk>//testing` | Optional `:unity` host library without main and `:unity_main` runner; both testonly. See [host tests](build/host-tests.md). |
 | `@<sdk>_sources` | `//:sources`, `//:Kconfig`, and explicitly inventoried original File labels `//:<relative-path>` |
 | `@<catalog>` | `//:components`, `//:catalog`, `//components:<identity>` |
 | `@<toolset>` | `//:request` |
@@ -285,7 +286,7 @@ attributes. Separate signed-artifact wrapper rules or aliases, public signature-
 append/table/import/trust-policy rules, `esp_idf_flash_image` and HSM commands
 are outside the API. Private security helpers/actions implement the owned transforms.
 
-SDK-as-`cc_library`/`idf_as_lib` export, a GNU Make backend and interactive
+Whole-SDK-as-`cc_library`/`idf_as_lib` export, a GNU Make backend and interactive
 menuconfig/confserver will not be implemented. Declared defaults and the
 noninteractive native Kconfig resolver remain the configuration interface; CMake
 is retained as the selected configuration interpreter within Bazel actions.

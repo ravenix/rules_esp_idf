@@ -46,6 +46,14 @@ def _esp_idf_sdk_repository_impl(ctx):
     ctx.file("BUILD.bazel", body)
     ctx.file("components/BUILD.bazel", component_body)
 
+    # Optional host libraries consume the existing source provider. Merely
+    # generating these declarations does not resolve a runtime or compiler.
+    testing_body = "load(" + repr(str(Label("//esp_idf/private/testing:unity.bzl"))) + ', "esp_idf_unity_library", "esp_idf_unity_main")\n'
+    testing_body += 'package(default_visibility=["//visibility:public"])\n'
+    testing_body += 'esp_idf_unity_library(name="unity", sdk="//:sdk")\n'
+    testing_body += 'esp_idf_unity_main(name="unity_main", unity=":unity")\n'
+    ctx.file("testing/BUILD.bazel", testing_body)
+
     # Each command declares exactly its own capabilities. No aggregate dispatcher
     # or source SDK dependency on local executable runtimes is introduced.
     command_body = "load(" + repr(str(Label("//esp_idf/private/commands:flash.bzl"))) + ', "esp_idf_flash_command")\n'

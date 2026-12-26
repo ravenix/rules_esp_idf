@@ -154,6 +154,8 @@ C++ feature/transition. Prebuilt ABI provenance remains consumer-owned.
 
 ### Specific related detail
 
+- [Optional SDK Unity and independent host testing](host-tests.md)
+
 - [Native/CcInfo decision](../../adr/0004-ordinary-cc-dependencies.md)
 - [Compiler and configuration inputs](../cache/actions.md)
 - [Template/compiler tests](../../testing/templates.md)

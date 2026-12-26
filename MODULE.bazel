@@ -34,7 +34,7 @@ idf_tests.sdk(
     name = "esp_idf",
     version = "6.1",
 )
-use_repo(idf_tests, "esp_idf", "esp_idf_constraints", "esp_idf_runtime")
+use_repo(idf_tests, "esp_idf", "esp_idf_constraints", "esp_idf_runtime", "esp_idf_sources")
 
 python_tools = use_extension("//esp_idf:python_tools.bzl", "esp_idf_python_tools")
 python_tools.configure(

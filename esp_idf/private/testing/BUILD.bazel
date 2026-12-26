@@ -1,0 +1,26 @@
+package(default_visibility = ["//visibility:private"])
+
+exports_files([
+    "unity.bzl",
+    "unity_config.h",
+    "sdkconfig.h",
+    "unity_output.c",
+    "unity_host.h",
+    "unity_registry.c",
+    "unity_main.c",
+])
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "sdkconfig.h",
+        "unity.bzl",
+        "unity_config.h",
+        "unity_host.h",
+        "unity_main.c",
+        "unity_output.c",
+        "unity_registry.c",
+    ],
+    visibility = ["//visibility:public"],
+)

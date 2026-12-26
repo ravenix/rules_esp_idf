@@ -81,6 +81,8 @@ The complete supported SDK facade is:
 | `//:tee` | Action-free import of the SDK TEE subproject when the selected SDK provides it |
 | `//:components` | Contextual aggregate of SDK component declarations |
 | `//components:<name>` | One SDK component declaration, such as `freertos` |
+| `//testing:unity` | Optional testonly SDK Unity host library and TEST_CASE registration, without main |
+| `//testing:unity_main` | Optional testonly noninteractive cc_test runner using that same Unity library |
 | `//tools:flash` | Local flash executable bound to this SDK |
 | `//tools:encrypted-flash` | SDK-bound operator for checked flash-encryption workflows |
 | `//tools:encrypt` | SDK-bound offline encryption operator with local device-key selection |
@@ -94,6 +96,11 @@ labels. `use_repo` aliases work through normal repository mapping. MODULE requir
 the direct SDK repository anchor; arbitrary BUILD aliases cannot be followed at
 that phase. BUILD rules consume typed providers and support ordinary target aliases.
 Users do not select SDKs by JSON filenames.
+
+The [Unity host capabilities](host-tests.md) use the existing source inventory and
+ordinary host C/C++ toolchain, independently of ESP image configuration and SDK
+Python/execution-tool selection. Their presence does not build tests; consumers
+select them explicitly through native cc_test dependencies.
 
 One private SDK descriptor combines identity, release provenance, source anchors,
 constraints and lazy runtime pointers. It contains no resolved lock, installed

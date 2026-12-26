@@ -118,6 +118,10 @@ auxiliary artifacts. Operator commands consume the prepared package separately.
 
 ## Reuse And Validation
 
+[Unity host tests](build/host-tests.md) use ordinary `cc_test` with optional
+SDK-bound framework and main libraries. Host dependencies and test doubles are
+explicit and remain separate from ESP firmware compilation and operator access.
+
 <a id="cache-boundaries-and-validation"></a>
 <a id="cache-validation"></a>
 <a id="multi-chip-and-multi-sdk-analysis"></a>

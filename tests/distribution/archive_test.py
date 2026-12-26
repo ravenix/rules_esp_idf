@@ -25,6 +25,16 @@ class EspIdfArchiveTest(unittest.TestCase):
         with tarfile.open(archive) as stream:
             names = {member.name for member in stream.getmembers() if member.isfile()}
         for name in [
+            "esp_idf/private/testing/unity.bzl",
+            "esp_idf/private/testing/unity_main.c",
+            "esp_idf/private/testing/unity_registry.c",
+            "esp_idf/private/testing/unity_output.c",
+            "esp_idf/private/testing/unity_host.h",
+            "esp_idf/private/testing/unity_config.h",
+            "esp_idf/private/testing/sdkconfig.h",
+            "tests/host_testing/BUILD.bazel",
+            "docs/reference/build/host-tests.md",
+            "docs/testing/host-unit-tests.md",
             "MODULE.bazel",
             "README.md",
             "LICENSE",

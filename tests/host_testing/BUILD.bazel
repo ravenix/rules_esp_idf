@@ -1,0 +1,96 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("@rules_python//python:defs.bzl", "py_test")
+
+package(default_visibility = ["//tests:__subpackages__"])
+
+alias(
+    name = "unity_core",
+    actual = "@esp_idf//testing:unity",
+)
+
+alias(
+    name = "unity_main",
+    actual = "@esp_idf//testing:unity_main",
+)
+
+[
+    cc_binary(
+        name = name,
+        testonly = True,
+        srcs = sources,
+        tags = ["block-network"],
+        deps = [":unity_main"],
+    )
+    for name, sources in [
+        (
+            "runner_fixture",
+            ["runner_cases.c"],
+        ),
+        ("empty_fixture", []),
+        (
+            "many_failures_fixture",
+            ["many_failures.c"],
+        ),
+    ]
+]
+
+py_test(
+    name = "esp_idf_unity_runner_test",
+    size = "small",
+    srcs = ["runner_test.py"],
+    args = [
+        "$(rootpath :runner_fixture)",
+        "$(rootpath :empty_fixture)",
+        "$(rootpath :many_failures_fixture)",
+    ],
+    data = [
+        ":empty_fixture",
+        ":many_failures_fixture",
+        ":runner_fixture",
+    ],
+    legacy_create_init = False,
+    main = "runner_test.py",
+    python_version = "3.12",
+)
+
+cc_library(
+    name = "registered_archive",
+    testonly = True,
+    srcs = ["registered_cpp.cpp"],
+    deps = [":unity_core"],
+    alwayslink = True,
+)
+
+cc_test(
+    name = "esp_idf_unity_registration_test",
+    size = "small",
+    srcs = ["registered_test.c"],
+    tags = ["block-network"],
+    deps = [
+        ":registered_archive",
+        ":unity_main",
+    ],
+)
+
+cc_test(
+    name = "esp_idf_unity_core_test",
+    srcs = ["core_test.c"],
+    tags = ["block-network"],
+    deps = [":unity_core"],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "core_test.c",
+        "many_failures.c",
+        "registered_cpp.cpp",
+        "registered_test.c",
+        "runner_cases.c",
+        "runner_test.py",
+    ],
+    visibility = ["//visibility:public"],
+)

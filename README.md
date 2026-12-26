@@ -155,7 +155,8 @@ implementation detail even when individual files require export visibility.
 
 Both MODULE and BUILD select an SDK with `@<sdk>//:sdk`. SDKs expose semantic
 `:constraints`, `:bootloader`, `:components`, `//components:<name>` and
-`//tools:flash` targets.
+`//tools:flash` targets, plus optional testonly `//testing:unity` and
+`//testing:unity_main` host libraries.
 Original files are available exclusively from the optional `<sdk>_sources` export;
 SDK metadata files and local runtimes are internal. The [complete facade reference](docs/reference/build/setup.md#module-and-build-ownership)
 defines public labels and repository ownership.
@@ -182,6 +183,12 @@ sets `build_system = "v1"` or `"v2"`; adapter availability does not infer intent
 Strong requirements select SDK work; optional catalog components do not
 implicitly become linked archives. Kconfig conditions resolve during execution,
 so they cannot create Bazel selects/toolchain transitions after analysis.
+
+Portable SDK Unity cases run through native Bazel `cc_test` with the selected
+SDK's optional [Unity host libraries](docs/reference/build/host-tests.md).
+The core and main are separate; other C/C++ frameworks remain consumer-owned.
+Host sources compile independently of ESP firmware and retain explicit
+configuration/action input boundaries.
 
 ## Documentation And Development
 

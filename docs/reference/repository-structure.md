@@ -91,6 +91,8 @@ esp_idf/
       serialization.py      Canonical JSON and byte digests
       paths.py              Lexical paths and logical-root expansion
       quoting.py            Separate CMake, Kconfig and GNU response encoders
+    testing/                 SDK Unity host profile and bounded source projection;
+                             independent of image and operator input closures
     importer/                CMake/Kconfig/File API/Ninja adapters and canonical models
       cmake.py               Shared snapshot with separate build/catalog projections
       producers.py           Output-addressed native CMake command and dependency graph
@@ -127,6 +129,7 @@ esp_idf/
       provision_command*.py  Explicit confirmed V1 bootstrap operator entry
       provision_policy.py    Public package hashes and SDK eFuse read-only preflight
 tests/
+  host_testing/              Real-SDK Unity host compilation and execution checks
   unit/                      Parsers, canonical identities and runtime contracts
   analysis/                  Starlark provider/action and invalid-request tests
   repositories/              Fake SDK/tool archive and repository cache tests
@@ -166,6 +169,7 @@ Bzlmod canonical repository names are never a consumer contract.
 | Repository family | Ownership and supported access |
 | --- | --- |
 | `<sdk>` | Public semantic SDK/components and SDK-local `//tools:flash`, `:encrypted-flash`, `:encrypt`, `:provision-v1`; see the [public API inventory](esp-idf-api.md#public-repository-labels-and-operator-commands). |
+| `<sdk>//testing` | Optional testonly `:unity` and `:unity_main` host C/C++ capabilities; no additional extraction or executable runtime binding. |
 | `<sdk>_sources` | Optional public original source Files and `:sources`; same extraction |
 | `<catalog>` | Public `:components`, `:catalog` and `//components:<identity>` |
 | `<selection>` from `esp_idf_tools` | Public `:request` selection artifact |

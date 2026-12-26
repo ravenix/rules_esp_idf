@@ -18,7 +18,7 @@ consumer workspace is specified.
 <a id="small-contract-suites"></a>
 
 - [Small contract suites](testing/contracts.md) gives the unit and Starlark-analysis
-  commands, their coverage and the current documentation contract/link checks.
+  commands, their coverage and the documentation preservation/link checks.
 
 <a id="first-build-and-manifest-contracts"></a>
 <a id="python-provisioning-checks"></a>
@@ -38,6 +38,9 @@ consumer workspace is specified.
   reachable controls, including template children and native imported CMake.
 
 ## Native Builds And Feature Coverage
+
+- [Unity host validation](testing/host-unit-tests.md) distinguishes actual SDK
+  source compilation and host execution from ESP firmware and hardware results.
 
 A declared case, successful analysis and an executed SDK build establish different
 claims. Read each case's SDK/chip/backend/host matrix before extending its result
