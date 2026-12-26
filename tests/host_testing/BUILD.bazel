@@ -127,12 +127,211 @@ cc_test(
     deps = [":unity_core"],
 )
 
+# Origin: selected SDK header include graph and tools/mocks/freertos/CMakeLists.txt.
+# Rationale: real SDK API declarations with an explicit, test-local host profile.
+cc_library(
+    name = "freertos_kernel_headers",
+    testonly = True,
+    hdrs = [
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/FreeRTOS.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/deprecated_definitions.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/event_groups.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/list.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/message_buffer.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/mpu_wrappers.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/portable.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/projdefs.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/queue.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/semphr.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/stream_buffer.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/task.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/include/freertos/timers.h",
+    ],
+    strip_include_prefix = "/components/freertos/FreeRTOS-Kernel/include",
+)
+
+cc_library(
+    name = "freertos_port_headers",
+    testonly = True,
+    hdrs = [
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro_idf.h",
+    ],
+    strip_include_prefix = "/components/freertos/FreeRTOS-Kernel/portable/linux/include",
+)
+
+cc_library(
+    name = "freertos_port_flat_headers",
+    testonly = True,
+    hdrs = [
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro.h",
+        "@esp_idf_sources//:components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos/portmacro_idf.h",
+    ],
+    strip_include_prefix = "/components/freertos/FreeRTOS-Kernel/portable/linux/include/freertos",
+)
+
+cc_library(
+    name = "freertos_config_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/freertos/config/include/freertos/FreeRTOSConfig.h"],
+    strip_include_prefix = "/components/freertos/config/include",
+)
+
+cc_library(
+    name = "freertos_config_flat_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/freertos/config/include/freertos/FreeRTOSConfig.h"],
+    strip_include_prefix = "/components/freertos/config/include/freertos",
+)
+
+cc_library(
+    name = "freertos_config_arch_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/freertos/config/linux/include/freertos/FreeRTOSConfig_arch.h"],
+    strip_include_prefix = "/components/freertos/config/linux/include",
+)
+
+cc_library(
+    name = "freertos_idf_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/freertos/esp_additions/include/freertos/idf_additions.h"],
+    strip_include_prefix = "/components/freertos/esp_additions/include",
+)
+
+cc_library(
+    name = "freertos_common_headers",
+    testonly = True,
+    hdrs = [
+        "@esp_idf_sources//:components/esp_common/include/esp_assert.h",
+        "@esp_idf_sources//:components/esp_common/include/esp_attr.h",
+    ],
+    strip_include_prefix = "/components/esp_common/include",
+)
+
+cc_library(
+    name = "freertos_task_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/esp_system/include/esp_task.h"],
+    strip_include_prefix = "/components/esp_system/include",
+)
+
+cc_library(
+    name = "freertos_heap_headers",
+    testonly = True,
+    hdrs = [
+        "@esp_idf_sources//:components/heap/include/esp_heap_caps.h",
+        "@esp_idf_sources//:components/heap/include/multi_heap.h",
+    ],
+    strip_include_prefix = "/components/heap/include",
+)
+
+cc_library(
+    name = "freertos_example_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:examples/system/freertos/basic_freertos_smp_usage/main/basic_freertos_smp_usage.h"],
+    strip_include_prefix = "/examples/system/freertos/basic_freertos_smp_usage/main",
+)
+
+cc_library(
+    name = "freertos_spinlock_headers",
+    testonly = True,
+    hdrs = ["@esp_idf_sources//:components/esp_hw_support/include/linux/spinlock.h"],
+    strip_include_prefix = "/components/esp_hw_support/include/linux",
+)
+
+cc_library(
+    name = "freertos_example",
+    testonly = True,
+    srcs = [
+        "freertos/fakes.c",
+        "@esp_idf_sources//:examples/system/freertos/basic_freertos_smp_usage/main/queue_example.c",
+        "@esp_idf_sources//:examples/system/freertos/basic_freertos_smp_usage/main/task_notify_example.c",
+    ],
+    hdrs = [
+        "freertos/esp_log.h",
+        "freertos/fakes.h",
+        "freertos/profile.h",
+    ],
+    additional_compiler_inputs = ["freertos/profile.h"],
+    copts = [
+        "-include",
+        "$(location freertos/profile.h)",
+    ],
+    includes = ["freertos"],
+    deps = [
+        ":freertos_common_headers",
+        ":freertos_config_arch_headers",
+        ":freertos_config_flat_headers",
+        ":freertos_config_headers",
+        ":freertos_example_headers",
+        ":freertos_heap_headers",
+        ":freertos_idf_headers",
+        ":freertos_kernel_headers",
+        ":freertos_port_flat_headers",
+        ":freertos_port_headers",
+        ":freertos_spinlock_headers",
+        ":freertos_task_headers",
+        ":unity_core",
+    ],
+)
+
+cc_test(
+    name = "esp_idf_freertos_example_test",
+    size = "small",
+    srcs = ["freertos/example_test.c"],
+    additional_compiler_inputs = ["freertos/profile.h"],
+    copts = [
+        "-include",
+        "$(location freertos/profile.h)",
+    ],
+    deps = [
+        ":freertos_example",
+        ":unity_main",
+    ],
+)
+
+cc_binary(
+    name = "freertos_negative_fixture",
+    testonly = True,
+    srcs = [
+        "freertos/example_test.c",
+        "freertos/negative_test.c",
+    ],
+    additional_compiler_inputs = ["freertos/profile.h"],
+    copts = [
+        "-include",
+        "$(location freertos/profile.h)",
+    ],
+    deps = [
+        ":freertos_example",
+        ":unity_main",
+    ],
+)
+
+py_test(
+    name = "esp_idf_freertos_result_test",
+    size = "small",
+    srcs = ["freertos_result_test.py"],
+    args = ["$(rootpath :freertos_negative_fixture)"],
+    data = [":freertos_negative_fixture"],
+    legacy_create_init = False,
+    main = "freertos_result_test.py",
+    python_version = "3.12",
+)
+
 filegroup(
     name = "esp_idf_sources",
     srcs = [
         "BUILD.bazel",
         "core_test.c",
         "framework_free.cpp",
+        "freertos/esp_log.h",
+        "freertos/example_test.c",
+        "freertos/fakes.c",
+        "freertos/fakes.h",
+        "freertos/negative_test.c",
+        "freertos/profile.h",
+        "freertos_result_test.py",
         "many_failures.c",
         "registered_cpp.cpp",
         "registered_test.c",

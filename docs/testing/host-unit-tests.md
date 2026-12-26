@@ -69,6 +69,29 @@ also passed its positive `bazel test //:unit_test` with ESP-IDF 6.1.1. Both used
 Linux x86_64, GCC and Bazel 9.3.1. The original source files are unmodified;
 the standalone example has no chip or firmware configuration.
 
+## FreeRTOS Example Interactions
+
+`bazel test //tests/host_testing:esp_idf_freertos_example_test //tests/host_testing:esp_idf_freertos_result_test`
+compiles the original queue and task-notification examples with explicitly
+declared original SDK FreeRTOS/esp_common headers, Linux port types and a small
+test-local profile. The profile chooses no ESP chip. It supplies header settings
+and no running FreeRTOS kernel or scheduler. A declared local logging fake handles
+only the two macros used by these examples. No CMock or Ruby is involved.
+
+Three positive cases check queue creation failure propagation, queue/task
+registration and delay parameters, and receiver-handle forwarding. Three negative
+counterprobes deliberately use wrong wait/handle expectations or invoke a task
+body operation outside the modeled entry path; each must produce a JUnit failure
+and a nonzero process status. Setup and teardown reset the observation state.
+Task functions are captured, not scheduled or executed. These checks do not prove
+task-loop synchronization, timing, ESP ABI, peripherals or general Linux SDK
+application support. Fakes remain bounded fixtures under tests/, not a public
+mocking API or SDK header replacement catalog.
+
+Executed on 2026-12-26 with ESP-IDF 6.1, Linux x86_64, GCC and Bazel 9.3.1:
+all three positive cases passed; all three negative cases failed as required and
+the outer result regression passed.
+
 ## Independent Framework And Firmware Composition
 
 `bazel test //tests/host_testing:esp_idf_framework_free_test` executes a C++

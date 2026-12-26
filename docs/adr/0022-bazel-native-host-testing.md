@@ -70,8 +70,15 @@ sources require explicitly declared host headers, configuration and replacement
 dependencies. There is no automatic conversion of esp_idf_component, imported
 CMake projects or arbitrary ESP SDK test applications into host executables.
 
-Test-local fakes require per-case reset, explicit modeled behavior and negative
-counterprobes. They do not establish a scheduler, emulator or general SDK compatibility.
+The module's FreeRTOS example fixtures use original selected SDK declarations and
+unchanged queue/notification example sources with small local fakes. Their state
+is reset per case, and unmodeled task-body operations fail. These fixtures observe
+entry-path calls, arguments, error propagation and handle forwarding. They do not
+schedule tasks, emulate an ESP, reproduce timing or establish kernel correctness.
+Fakes and diagnostic probes stay under tests/ and are not a public mocking API or
+an SDK header replacement catalog. Positive original SDK cases and deliberate
+negative counterprobes are required evidence, rather than generated placeholder
+tests or successful compilation alone.
 
 CMock is an optional consumer-owned external generator. It is neither necessary
 for Unity nor integrated, installed or qualified by this module. GoogleTest/gMock
