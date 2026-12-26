@@ -113,9 +113,10 @@ def esp_idf_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--output-base", type=Path, required=True)
+    parser.add_argument("--rules-root", type=Path)
     parser.add_argument("--bazel", default=esp_idf_bazel())
     args = parser.parse_args()
-    esp_idf_prepare(args.work_dir, ESP_IDF_MODULE, "esp32c5", "6.1-beta1")
+    esp_idf_prepare(args.work_dir, args.rules_root or ESP_IDF_MODULE, "esp32c5", "6.1-beta1")
     result = subprocess.run(
         [
             args.bazel,

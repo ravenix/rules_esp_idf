@@ -22,9 +22,9 @@ ESP_IDF_PLATFORMS = {
 }
 
 
-def esp_idf_prepare_execution(root, chips, version, host):
+def esp_idf_prepare_execution(root, chips, version, host, rules=None):
     system, cpu = ESP_IDF_PLATFORMS[host]
-    esp_idf_prepare(root, chips, version)
+    esp_idf_prepare(root, chips, version, rules=rules)
     path = root / "MODULE.bazel"
     path.write_text(path.read_text().replace('idf.sdk(name="esp_idf", ', 'idf.sdk(name="esp_idf", execution_hosts=["local",' + json.dumps(host) + '], ') + '\nbazel_dep(name="platforms", version="1.1.0")\nregister_execution_platforms("//:worker")\n')
     path = root / "BUILD.bazel"
@@ -35,6 +35,7 @@ def esp_idf_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--output-base", type=Path, required=True)
+    parser.add_argument("--rules-root", type=Path)
     parser.add_argument("--execution-host", choices=ESP_IDF_PLATFORMS, required=True)
     parser.add_argument("--version", default="6.1-beta1")
     parser.add_argument("--chips", nargs="+", default=["esp32c5"])
@@ -44,7 +45,7 @@ def esp_idf_main():
     root = args.work_dir.resolve()
     if root == ESP_IDF_MODULE or ESP_IDF_MODULE in root.parents or root in ESP_IDF_MODULE.parents:
         parser.error("Keep generated consumers outside the checkout")
-    esp_idf_prepare_execution(root, args.chips, args.version, args.execution_host)
+    esp_idf_prepare_execution(root, args.chips, args.version, args.execution_host, rules=args.rules_root)
     if not args.prepare_only:
         expression = "set(" + " ".join("//:" + chip + "_image" for chip in args.chips) + ")"
         command = [esp_idf_bazel(), "--output_base=" + str(args.output_base.resolve()),

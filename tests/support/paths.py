@@ -1,5 +1,14 @@
 """Locate declared ruleset runfiles, with a direct-Python checkout fallback."""
 from pathlib import Path
+import shutil
+
+
+def esp_idf_materialize_rules(destination, source=None):
+    """Give a nested sandbox regular rule sources independent of outer runfiles."""
+    destination = Path(destination)
+    shutil.copytree(source or esp_idf_module_root(), destination, symlinks=False,
+                    ignore=shutil.ignore_patterns("bazel-*", ".git", "__pycache__"))
+    return destination
 
 
 def esp_idf_module_root():

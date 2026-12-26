@@ -11,7 +11,7 @@ from tests.support.cache_graph import EspIdfGraph
 # Origin: tests/support/paths.py module-root/runfiles resolution.
 # Rationale: Locate this module in standalone and archived test consumers.
 ESP_IDF_MODULE = esp_idf_module_root()
-def esp_idf_prepare(root):
+def esp_idf_prepare(root, rules=None):
 
     root.mkdir(parents=True, exist_ok=True)
     existing = root / "MODULE.bazel"
@@ -19,7 +19,7 @@ def esp_idf_prepare(root):
         raise ValueError("Refusing to overwrite a different consumer workspace")
     module = ['module(name = "multi_sdk_consumer")',
               'bazel_dep(name="rules_esp_idf",version="0.0.0")',
-              f'local_path_override(module_name="rules_esp_idf",path={json.dumps(str(ESP_IDF_MODULE))})',
+              f'local_path_override(module_name="rules_esp_idf",path={json.dumps(str(rules or ESP_IDF_MODULE))})',
               'idf=use_extension("@rules_esp_idf//esp_idf:extensions.bzl","esp_idf")']
     build = ['load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_component","esp_idf_image","esp_idf_partition","esp_idf_package","esp_idf_config", "esp_idf_project")',
              'package(default_visibility=["//visibility:public"])',
@@ -50,11 +50,12 @@ def esp_idf_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--output-base", type=Path, required=True)
+    parser.add_argument("--rules-root", type=Path)
     parser.add_argument("--check-isolation", action="store_true")
     parser.add_argument("--check-mismatches", action="store_true")
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
-    esp_idf_prepare(args.work_dir)
+    esp_idf_prepare(args.work_dir, rules=args.rules_root)
     if args.prepare_only:
         return
     command = [

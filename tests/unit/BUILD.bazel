@@ -343,7 +343,10 @@ py_test(
 
 py_test(
     name = "esp_idf_examples_contract_test",
-    srcs = ["examples_contract_test.py"],
+    srcs = [
+        "examples_contract_test.py",
+        "//tests/integration:sdk_test.py",
+    ],
     data = [
         "//:MODULE.bazel",
         "//examples/esp-idf/build_system/cmake/multi_config:esp_idf_sources",

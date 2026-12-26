@@ -863,3 +863,15 @@ The complete SDK source archive suite is a separate explicit invocation.
 A declared matrix case or workflow definition is not proof of a successful run.
 Publishing a release/registry entry and flashing a device are separate tasks;
 the normal workflow does neither. Consumers own their application CI/deployment.
+
+## Isolated SDK Probe Selection
+
+Nested SDK graph, execution and cache probes materialize the explicitly selected
+rules snapshot into private regular files. They survive removal of outer
+runfiles symlinks and never mutate a consumer checkout or shared SDK extraction.
+Explicit SDK versions and chip sets reach the configured consumers without a
+preferred-chip fallback. Optional content-addressed repository caches share only
+verified downloads; output bases and mutable workspaces stay isolated. Unit
+checks cover snapshot selection and survival, repository tests cover facade
+recovery and controlled constraints bytes. Native build/cache results require
+the separate SDK scenarios.

@@ -1629,3 +1629,12 @@ Each release/chip/host/lifecycle needs its own build evidence. The
 [adapter decision](../adr/0015-cmake-build-system-adapters.md) and
 [test matrix](../testing.md#cmake-v1v2-compatibility-matrix) distinguish parsing,
 analysis, actual builds, cache replay and hardware limits.
+
+## SDK Source Facades And Release Selection
+
+SDK component facades derive direct native manifest declarations and their files
+from the declared SDK source snapshot. They do not enumerate a refreshing local
+SDK view. Invalid SDK selections fail and can recover after corrected inputs;
+new inventory members participate in the declared source identity. The pinned
+release catalog includes ESP-IDF 6.1.1 with the selected 6.1 series constraints.
+Release selection does not imply executed native qualification for every chip.

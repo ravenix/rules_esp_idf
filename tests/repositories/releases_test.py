@@ -197,13 +197,13 @@ class EspIdfReleaseTests(unittest.TestCase):
             + base64.b64encode(hashlib.sha256(fixture.read_bytes()).digest()).decode()
         )
         catalog = rules / "esp_idf/private/repositories/release_catalog.bzl"
-        catalog.write_text(
-            catalog.read_text()
-            .replace(
-                "https://dl.espressif.com/dl/esp-idf/espidf.constraints.v6.0.txt",
-                fixture.as_uri(),
-            )
-        )
+        # The catalog derives series URLs rather than storing literal endpoints.
+        # Require the fixture substitution to happen; never fetch live upstream
+        # constraints while claiming to check the controlled local snapshot.
+        expression = '"https://dl.espressif.com/dl/esp-idf/espidf.constraints.v" + series + ".txt"'
+        content = catalog.read_text()
+        self.assertEqual(content.count(expression), 1)
+        catalog.write_text(content.replace(expression, json.dumps(fixture.as_uri())))
         self.preamble = self.preamble.replace(str(ESP_IDF_MODULE), str(rules))
         self.query(
             'sources.sdk(name="idf60", version="6.0.2")\nuse_repo(sources, "idf60_constraints")\n',
@@ -286,6 +286,26 @@ class EspIdfReleaseTests(unittest.TestCase):
             "set(IDF_VERSION_MAJOR 4)\nset(IDF_VERSION_MINOR 4)\nset(IDF_VERSION_PATCH 0)\n"
         )
         self.query(module, error="Only ESP-IDF major versions 5 and 6")
+
+    def test_component_facade_tracks_direct_declared_manifests(self):
+        sdk = self.fixture()
+        for relative in ["components/first", "components/second", "components/container/nested"]:
+            path = sdk / relative
+            path.mkdir(parents=True)
+            (path / "CMakeLists.txt").write_text("idf_component_register()\n")
+        module = (
+            'sources.sdk(name="esp_idf",source="//:sdk/Kconfig",constraints="//:constraints.txt",execution_hosts=[])\n'
+            'use_repo(sources,"esp_idf")\n'
+        )
+        self.query(module, "set(@esp_idf//components:first @esp_idf//components:second)")
+        generated = self.output / "external/rules_esp_idf++esp_idf+esp_idf/components/BUILD.bazel"
+        self.assertNotIn('name="container"', generated.read_text())
+        self.assertNotIn('name="nested"', generated.read_text())
+        (sdk / "components/third").mkdir()
+        (sdk / "components/third/CMakeLists.txt").write_text("idf_component_register()\n")
+        self.query(module, "@esp_idf//components:third")
+        self.assertIn('name="first"', generated.read_text())
+        self.assertIn('name="second"', generated.read_text())
 
     def test_workspace_labels_and_parallel_instances(self):
         self.fixture()

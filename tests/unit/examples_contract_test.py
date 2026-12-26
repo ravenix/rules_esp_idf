@@ -36,6 +36,20 @@ def esp_idf_attributes(call):
 
 
 class EspIdfExampleContractTest(unittest.TestCase):
+    def test_multi_target_sdk_probe_honors_explicit_sdk_and_targets(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import sys
+        from tests.integration import sdk_test
+
+        observed = []
+        for selected, single, expected in [(['esp32h2', 'esp32p4'], None, ['esp32h2', 'esp32p4']), (None, 'esp32s2', ['esp32s2'])]:
+            observed.clear()
+            with patch.object(sdk_test.multi_chip_check, 'esp_idf_main', side_effect=lambda: observed.extend(sys.argv)):
+                sdk_test.esp_idf_run_probe('chips', Path('/isolated'), SimpleNamespace(version='6.1.1', chips=selected, chip=single))
+            self.assertEqual(observed[observed.index('--version') + 1], '6.1.1')
+            self.assertEqual(observed[observed.index('--chips') + 1:], expected)
+
     def test_consumers_select_python_sources_without_initializing_sdk_runtimes(self):
         root = esp_idf_module_root() / "examples"
         for module in root.rglob("MODULE.bazel"):
@@ -252,6 +266,25 @@ class EspIdfPreparedConsumerContractTest(unittest.TestCase):
             cache = root / "cache"
             prepare_cache(cache, esp_idf_module_root(), "esp32c5", "6.1")
             self.assert_build_contract(cache / "BUILD.bazel")
+
+    def test_graph_consumers_select_the_explicit_private_rules_snapshot(self):
+        from tests.support.paths import esp_idf_materialize_rules
+        from tests.support.image_fixture import esp_idf_prepare_image
+        from tests.support.multi_chip_check import esp_idf_prepare as prepare_chips
+        from tests.support.multi_sdk_check import esp_idf_prepare as prepare_sdks
+        from tests.support.cache_check import esp_idf_prepare as prepare_cache
+        from tests.support.execution_check import esp_idf_prepare_execution
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            rules = esp_idf_materialize_rules(root / "private rules")
+            esp_idf_prepare_image(root / "image", rules=rules)
+            prepare_chips(root / "chips", ["esp32c5"], "6.1", rules=rules)
+            prepare_sdks(root / "sdks", rules=rules)
+            prepare_cache(root / "cache", rules, "esp32c5", "6.1")
+            esp_idf_prepare_execution(root / "worker", ["esp32c5"], "6.1", "linux-arm64", rules=rules)
+            for name in ("image", "chips", "sdks", "cache", "worker"):
+                self.assertIn(str(rules), (root / name / "MODULE.bazel").read_text(), name)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,6 @@ def _esp_idf_sdk_repository_impl(ctx):
     if release.get("schema") != 1:
         fail("Unsupported ESP-IDF source release descriptor: " + str(ctx.attr.release))
     source = Label(release["source"])
-    root = ctx.path(source).dirname
     if release.get("origin") == "labels":
         # The facade can be queried without traversing original source targets. Observe
         # the original local tree so cached facade metadata cannot hide a changed
@@ -30,13 +29,14 @@ def _esp_idf_sdk_repository_impl(ctx):
     inventory = json.decode(ctx.read(Label(prefix + "source_inventory.json")))
     bootloader = "components/bootloader/subproject/"
     body += "esp_idf_import_project(name=\"bootloader\", cmake_lists=" + repr(prefix + bootloader + "CMakeLists.txt") + ", srcs=" + repr([prefix + path for path in inventory if path.startswith(bootloader)]) + ")\n"
-    components = []
+    # Origin: the source repository's complete, declared source_inventory.json.
+    # Rationale: a direct native components/<name>/CMakeLists.txt has three segments.
+    # Reuse that snapshot instead of reading directories through a local source
+    # facade while Bazel refreshes it after a failed SDK validation.
+    components = sorted({parts[1]: True for parts in [path.split("/") for path in inventory if path.startswith("components/") and path.endswith("/CMakeLists.txt")] if len(parts) == 3})
     component_body = "load(" + repr(str(Label("//esp_idf/private/rules:imports.bzl"))) + ', "esp_idf_import_component")\npackage(default_visibility=["//visibility:public"])\n'
-    for name in sorted([path.basename for path in root.get_child("components").readdir()]):
-        component = root.get_child("components", name)
-        if component.is_dir and component.get_child("CMakeLists.txt").exists:
-            components.append(name)
-            component_body += "esp_idf_import_component(name=" + repr(name) + ", component_name=" + repr(name) + ", sdk_identity=" + repr(identity) + ")\n"
+    for name in components:
+        component_body += "esp_idf_import_component(name=" + repr(name) + ", component_name=" + repr(name) + ", sdk_identity=" + repr(identity) + ")\n"
     body += "esp_idf_import_component(all_components=True, name=\"_all_components\", sdk_identity=" + repr(identity) + ", components=" + repr(components) + ", visibility=[\"//visibility:private\"])\n"
     body += 'esp_idf_dependency_group(name="components", deps=[":_all_components"])\n'
     ctx.file("BUILD.bazel", body)

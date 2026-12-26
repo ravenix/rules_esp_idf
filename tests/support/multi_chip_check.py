@@ -18,7 +18,7 @@ import subprocess
 ESP_IDF_MODULE = esp_idf_module_root()
 
 
-def esp_idf_prepare(root, chips, version):
+def esp_idf_prepare(root, chips, version, rules=None):
     root.mkdir(parents=True, exist_ok=True)
     module = root / "MODULE.bazel"
     if module.exists() and not module.read_text().startswith('module(name="multi_chip_consumer")'):
@@ -26,7 +26,7 @@ def esp_idf_prepare(root, chips, version):
     lines = ['module(name="multi_chip_consumer")',
              'bazel_dep(name="rules_esp_idf", version="0.0.0")',
              'bazel_dep(name="rules_cc", version="0.2.18")',
-             f'local_path_override(module_name="rules_esp_idf", path={json.dumps(str(ESP_IDF_MODULE))})',
+             f'local_path_override(module_name="rules_esp_idf", path={json.dumps(str(rules or ESP_IDF_MODULE))})',
              'idf = use_extension("@rules_esp_idf//esp_idf:extensions.bzl", "esp_idf")',
              f'idf.sdk(name="esp_idf", version={json.dumps(version)})',
              'use_repo(idf, "esp_idf", "esp_idf_sources")']
@@ -62,23 +62,26 @@ def esp_idf_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--output-base", type=Path, required=True)
+    parser.add_argument("--rules-root", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--chips", nargs="+", required=True)
+    parser.add_argument("--repository-cache", help="Explicit content-addressed download cache; output state stays isolated.")
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
     root = args.work_dir.resolve()
     if root == ESP_IDF_MODULE or ESP_IDF_MODULE in root.parents or ESP_IDF_MODULE == root.parent:
         parser.error("Keep generated consumers outside the rules module")
-    esp_idf_prepare(root, args.chips, args.version)
+    esp_idf_prepare(root, args.chips, args.version, rules=args.rules_root)
     if not args.prepare_only:
+        cache_options = ["--repository_cache=" + args.repository_cache] if args.repository_cache else []
         targets = " ".join("//:" + chip + suffix for chip in args.chips for suffix in ("_image",))
-        subprocess.run([esp_idf_bazel(), "--output_base=" + str(args.output_base.resolve()), "cquery", "set(" + targets + ")"],
+        subprocess.run([esp_idf_bazel(), "--output_base=" + str(args.output_base.resolve()), "cquery", "set(" + targets + ")", *cache_options],
                        cwd=root, env=dict(os.environ), check=True)
         for chip in args.chips:
             subprocess.run([esp_idf_bazel(), "--output_base=" + str(args.output_base.resolve()),
                 "cquery", "@esp_idf//tools:flash",
                 "--@rules_esp_idf//tools:package=//:" + chip + "_image",
-                "--@rules_esp_idf//tools:port=fixture-port"],
+                "--@rules_esp_idf//tools:port=fixture-port", *cache_options],
                 cwd=root, env=dict(os.environ), check=True)
 
 

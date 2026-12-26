@@ -157,6 +157,23 @@ class EspIdfImageGraphTest(unittest.TestCase):
 
 
 class EspIdfImageFixtureTest(unittest.TestCase):
+    def test_nested_rule_snapshot_survives_outer_runfiles_removal(self):
+        from tests.support.paths import esp_idf_materialize_rules
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            outer = root / "outer-entry.py"
+            outer.write_text('print("declared entry")\n')
+            source = root / "runfiles"
+            entry = source / "esp_idf/private/runtime/checked_entry.py"
+            entry.parent.mkdir(parents=True)
+            entry.symlink_to(outer)
+            snapshot = esp_idf_materialize_rules(root / "rules", source)
+            outer.unlink()
+            copied = snapshot / entry.relative_to(source)
+            self.assertFalse(copied.is_symlink())
+            self.assertEqual(copied.read_text(), 'print("declared entry")\n')
+
     def test_materialized_consumer_has_configs_and_no_parent_checkout_dependency(self):
         import ast
         from tests.support.image_fixture import esp_idf_prepare_image

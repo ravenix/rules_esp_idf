@@ -112,10 +112,10 @@ def esp_idf_output_hashes(workspace):
 
 
 def esp_idf_run(work_dir, bazel=None, version=None, chip=None, build_system=None, manifest_probe=False,
-                legacy_drivers=False, repository_cache=None, action_cache=None, bootloader_build_system=None, spawn_strategy="sandboxed", jobs=4):
+                legacy_drivers=False, repository_cache=None, action_cache=None, bootloader_build_system=None, spawn_strategy="sandboxed", jobs=4, rules=None):
     root = Path(work_dir).resolve()
     workspace = root / "consumer"
-    esp_idf_prepare_image(workspace, version=version, chip=chip, build_system=build_system, manifest_probe=manifest_probe,
+    esp_idf_prepare_image(workspace, rules=rules, version=version, chip=chip, build_system=build_system, manifest_probe=manifest_probe,
                               legacy_drivers=legacy_drivers, bootloader_build_system=bootloader_build_system)
     bazel = bazel or esp_idf_bazel()
     command = [bazel, "--nohome_rc", "--nosystem_rc", "--output_base=" + str(root / "output")]

@@ -15,7 +15,7 @@ import tempfile
 from unittest.mock import patch
 
 from tests.support import cache_check, execution_cache, execution_check, image_cache, multi_chip_check, multi_sdk_check, release_check
-from tests.support.paths import esp_idf_bazel
+from tests.support.paths import esp_idf_bazel, esp_idf_materialize_rules
 from tests.support.network import esp_idf_network_listener, esp_idf_network_probe
 
 
@@ -58,7 +58,7 @@ def esp_idf_smoke(root, options, listener=None):
     """One build initializes a fresh consumer and exercises both native roles."""
     from tests.support.image_fixture import esp_idf_prepare_image
     workspace = root / "consumer"
-    esp_idf_prepare_image(workspace, version=options.version, chip=options.chip,
+    esp_idf_prepare_image(workspace, rules=root / "rules", version=options.version, chip=options.chip,
                              build_system=options.build_system, manifest_probe=options.manifest_probe,
                              bootloader_build_system=options.bootloader_build_system)
     command = [esp_idf_bazel(), "--nohome_rc", "--nosystem_rc", "--output_base=" + str(root / "output")]
@@ -141,7 +141,7 @@ def esp_idf_configuration_probe(root, options):
     """Execute all bound tables and Kconfig roles without image compilation."""
     from tests.support.image_fixture import esp_idf_prepare_image
     workspace = root / "consumer"
-    esp_idf_prepare_image(workspace, **{name: getattr(options, name) for name in (
+    esp_idf_prepare_image(workspace, rules=root / "rules", **{name: getattr(options, name) for name in (
         "version", "chip", "build_system", "bootloader_build_system", "manifest_probe", "legacy_drivers")})
     # A fresh configuration binds the native SDK table without additional inputs.
     (workspace / "app/sdkconfig.standard").write_text("CONFIG_PARTITION_TABLE_CUSTOM=n\nCONFIG_PARTITION_TABLE_SINGLE_APP=y\n")
@@ -239,7 +239,7 @@ def esp_idf_project_probe(root, options):
     """Resolve native/imported metadata and cache declared CMake version changes."""
     from tests.support.image_fixture import esp_idf_prepare_image
     workspace = root / "consumer"
-    esp_idf_prepare_image(workspace, version=options.version, chip=options.chip,
+    esp_idf_prepare_image(workspace, rules=root / "rules", version=options.version, chip=options.chip,
                          build_system=options.build_system)
     application = workspace / "app/imported_metadata_project"
     (application / "main").mkdir(parents=True)
@@ -249,6 +249,18 @@ set(COMPONENTS main)
 set(PROJECT_VER "cmake-version-7")
 include("${IDF_PATH}/tools/cmake/project.cmake")
 project(imported_metadata)
+'''
+    if options.build_system != "v1":
+        # Origin: the SDK v2 lifecycle used by the independent RAM fixture.
+        # Rationale: metadata must come from the selected backend's actual
+        # project entry, not a classic project interpreted with v2 properties.
+        original = '''cmake_minimum_required(VERSION 3.22)
+set(COMPONENTS main)
+set(PROJECT_VER "cmake-version-7")
+include($ENV{IDF_PATH}/tools/cmakev2/idf.cmake)
+project(imported_metadata C CXX ASM)
+idf_project_init()
+idf_project_default()
 '''
     entry.write_text(original)
     (application / "main/CMakeLists.txt").write_text('idf_component_register(SRCS "main.c")\n')
@@ -311,7 +323,7 @@ class EspIdfRamProbe:
         self.version = options.version or "6.1"
         self.chip = options.chip or "esp32c5"
         self.build_system = options.build_system or "v1"
-        self.workspace = esp_idf_prepare_ram_image(root / "consumer", version=self.version,
+        self.workspace = esp_idf_prepare_ram_image(root / "consumer", rules=root / "rules", version=self.version,
             chip=self.chip, build_system=self.build_system)
         self.command = [esp_idf_bazel(), "--nohome_rc", "--nosystem_rc", "--output_base=" + str(root / "output")]
         self.reused_action_cache = bool(options.action_cache)
@@ -428,7 +440,10 @@ class EspIdfRamProbe:
         graph = EspIdfGraph(path)
         selected = set().union(*(graph.reachable("/bin/" + name + "_image/") for name in self.names))
         mnemonics = {graph.actions[index]["mnemonic"] for index in selected}
-        assert {"EspIdfConfigure", "EspIdfLink", "EspIdfImage"} <= mnemonics, mnemonics
+        # Bazel omits expanded map_directory children, including native linking.
+        # Require the ordinary link boundary here; first-build profiles above
+        # independently require actual EspIdfLink execution with an empty cache.
+        assert {"EspIdfConfigure", "EspIdfLinkPlan", "EspIdfLinkOutputs", "EspIdfImage"} <= mnemonics, mnemonics
         assert not mnemonics & {"EspIdfPartitionTable", "EspIdfLayoutCompatibility", "EspIdfPartition", "EspIdfPackage"}, mnemonics
         for index in selected:
             action = graph.actions[index]
@@ -509,12 +524,12 @@ def esp_idf_run_probe(probe, root, options=None):
     if probe == 'release':
         print(json.dumps(release_check.esp_idf_run(root, options.version), indent=2))
         return
-    argv = ['esp_idf_sdk_test', '--work-dir', str(root / 'consumer'), '--output-base', str(root / 'output')]
+    argv = ['esp_idf_sdk_test', '--work-dir', str(root / 'consumer'), '--output-base', str(root / 'output'), '--rules-root', str(root / 'rules')]
     if probe == 'build':
-        print(json.dumps(execution_cache.esp_idf_run(root, esp_idf_bazel(), **{name: getattr(options, name) for name in ("version", "chip", "build_system", "bootloader_build_system", "manifest_probe", "legacy_drivers", "repository_cache", "action_cache", "spawn_strategy") if options is not None and hasattr(options, name)}), indent=2, sort_keys=True))
+        print(json.dumps(execution_cache.esp_idf_run(root, esp_idf_bazel(), rules=root / "rules", **{name: getattr(options, name) for name in ("version", "chip", "build_system", "bootloader_build_system", "manifest_probe", "legacy_drivers", "repository_cache", "action_cache", "spawn_strategy") if options is not None and hasattr(options, name)}), indent=2, sort_keys=True))
         return
     if probe in ('image', 'bindings'):
-        argv = ['esp_idf_image_test', '--report-dir', str(root / 'reports'), '--bazel', esp_idf_bazel()]
+        argv = ['esp_idf_image_test', '--report-dir', str(root / 'reports'), '--bazel', esp_idf_bazel(), '--rules-root', str(root / 'rules')]
         for name in ("version", "chip", "build_system", "bootloader_build_system"):
             if options is not None and getattr(options, name):
                 argv += ["--" + name.replace("_", "-"), getattr(options, name)]
@@ -535,7 +550,12 @@ def esp_idf_run_probe(probe, root, options=None):
         argv += ['--check-isolation', '--check-mismatches']
     else:
         tool = execution_check if probe == 'execution' else multi_chip_check
-        argv += ['--version', '6.1-beta1', '--chips', 'esp32c5', 'esp32s3']
+        # Default fixtures stay bounded; explicit SDK/target selections must
+        # reach the diagnostic instead of silently analyzing another SDK/chip.
+        chips = options.chips or ([options.chip] if options.chip else ['esp32c5', 'esp32s3'])
+        argv += ['--version', options.version or '6.1-beta1', '--chips', *chips]
+        if probe == 'chips' and getattr(options, 'repository_cache', None):
+            argv += ['--repository-cache', options.repository_cache]
         if probe == 'execution':
             argv += ['--execution-host', 'linux-arm64', '--aquery-output', str(root / 'worker-actions.json')]
     with patch.object(sys, 'argv', argv):
@@ -559,18 +579,22 @@ def esp_idf_main():
     parser.add_argument("--action-cache", help="Optional explicit disk cache for implementation-upgrade probes; the default cache is private and initially empty.")
     parser.add_argument("--version")
     parser.add_argument("--chip")
+    parser.add_argument("--chips", nargs="+", help="Explicit target set for chips/execution graph probes.")
     parser.add_argument("--build-system", choices=("v1", "v2"))
     parser.add_argument("--bootloader-build-system", choices=("v1", "v2"))
     parser.add_argument("--manifest-probe", action="store_true")
     parser.add_argument("--network-probe", action="store_true", help="Linux smoke: poison imported CMake/Python acquisition and verify reachable controls.")
     parser.add_argument("--legacy-drivers", action="store_true")
     args = parser.parse_args()
+    if args.chips and (args.probe not in ('chips', 'execution') or args.chip):
+        parser.error("--chips requires a chips/execution probe and cannot accompany --chip")
     if args.spawn_strategy != "sandboxed" and args.probe != "build":
         parser.error("--spawn-strategy=local requires --probe=build")
     if args.network_probe and (args.probe != "smoke" or not args.manifest_probe):
         parser.error("--network-probe requires --probe=smoke and --manifest-probe")
     with tempfile.TemporaryDirectory(prefix='esp-idf-sdk-', dir=os.environ.get('TEST_TMPDIR')) as temporary:
         root = Path(temporary)
+        esp_idf_materialize_rules(root / "rules")
         try:
             esp_idf_run_probe(args.probe, root, args)
         finally:

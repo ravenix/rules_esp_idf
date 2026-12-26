@@ -126,6 +126,8 @@ test_suite(
         ("v60_v2", "6.0", "esp32c5", "v2", False),
         ("v61_classic", "6.1-beta1", "esp32c5", "v1", False),
         ("v61_v2", "6.1-beta1", "esp32c5", "v2", False),
+        ("v611_xtensa_v1", "6.1.1", "esp32s3", "v1", False),
+        ("v611_riscv_v2", "6.1.1", "esp32c6", "v2", False),
     ]
 ]
 
@@ -146,6 +148,8 @@ test_suite(
         "v55_classic",
         "v61_classic",
         "v61_v2",
+        "v611_xtensa_v1",
+        "v611_riscv_v2",
     ]],
 )
 

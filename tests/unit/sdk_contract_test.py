@@ -326,20 +326,18 @@ class EspIdfSdkContractTest(unittest.TestCase):
         outputs = {}
         inventory = ["Kconfig", "components/bootloader/subproject/CMakeLists.txt",
                      "components/bootloader/subproject/main/ld/fixture/memory.ld.in",
+                     "components/freertos/CMakeLists.txt", "components/unavailable/nested/CMakeLists.txt",
                      "components/bootloader_support/src/bootloader.c", "examples/app/main.c"]
         read = Mock(side_effect=lambda label: json.dumps(release if label == "release" else inventory))
-        def component_path(*parts):
-            if parts == ("components",):
-                return SimpleNamespace(readdir=lambda: [SimpleNamespace(basename=name) for name in ["freertos", "unavailable"]])
-            return SimpleNamespace(is_dir=True, get_child=lambda filename: SimpleNamespace(exists=parts[-1] == "freertos"))
-        root = SimpleNamespace(get_child=component_path)
+        path = Mock(side_effect=AssertionError("Catalog facade must consume declared metadata without directory reads"))
         context = SimpleNamespace(
             name="sdk_repo", attr=SimpleNamespace(release="release", constraints="@@constraints//:constraints.txt",
                 runtime=EspIdfLabel("@@runtime//:runtime.json"), python_metadata="@@binding//:python.json"),
-            path=lambda label: SimpleNamespace(dirname=root), read=read,
+            path=path, read=read,
             file=lambda name, content, **kw: outputs.update({name:content}), repo_metadata=lambda **kw: kw)
         emit = esp_idf_function("esp_idf/private/repositories/sdk.bzl", "_esp_idf_sdk_repository_impl", self.namespace())
         emit(context)
+        path.assert_not_called()
         declarations = {}
         for node in ast.parse(outputs["BUILD.bazel"]).body:
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):

@@ -315,4 +315,11 @@ ESP_IDF_RELEASES = {
         url = "https://github.com/espressif/esp-idf/releases/download/v6.1/esp-idf-v6.1.zip",
         integrity = "sha256-ze6n20e5AGTvGFsqHxsz0XvLE0aan4zCDgbExM20zBY=",
     ),
+    # Origin: GitHub's v6.1.1 full SDK release asset SHA-256
+    # 07572e75dd4ea96aea493af1614f3314ea90c5e205259b485d2c809e8d45986d.
+    # Rationale: Pin upstream provenance before acquisition; retain 6.1 series constraints.
+    "v6.1.1": struct(
+        url = "https://github.com/espressif/esp-idf/releases/download/v6.1.1/esp-idf-v6.1.1.zip",
+        integrity = "sha256-B1cudd1OqWrqSTrxYU8zFOqQxeIFJZtIXSyAno1FmG0=",
+    ),
 }

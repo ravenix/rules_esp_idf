@@ -49,6 +49,7 @@ def esp_idf_main():
     parser.add_argument("--report-dir",type=Path,required=True)
     parser.add_argument("--bazel",default=esp_idf_bazel())
     parser.add_argument("--bindings-only",action="store_true")
+    parser.add_argument("--rules-root", type=Path)
     parser.add_argument("--version")
     parser.add_argument("--chip")
     parser.add_argument("--build-system")
@@ -57,10 +58,10 @@ def esp_idf_main():
     parser.add_argument("--manifest-probe",action="store_true")
     args=parser.parse_args()
     args.report_dir.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="esp-idf-graph-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="esp-idf-graph-", dir=os.environ.get("TEST_TMPDIR")) as temporary:
         base=Path(temporary)
         workspace=base/"consumer"
-        esp_idf_prepare_image(workspace,version=args.version,chip=args.chip,build_system=args.build_system,legacy_drivers=args.legacy_drivers,manifest_probe=args.manifest_probe,bootloader_build_system=args.bootloader_build_system)
+        esp_idf_prepare_image(workspace,rules=args.rules_root,version=args.version,chip=args.chip,build_system=args.build_system,legacy_drivers=args.legacy_drivers,manifest_probe=args.manifest_probe,bootloader_build_system=args.bootloader_build_system)
         command=[args.bazel,"--batch","--output_base="+str(base/"output"),"aquery","deps(//app:images)","--output=jsonproto","--noshow_progress"]
         result=subprocess.run(command,cwd=workspace,capture_output=True,text=True,timeout=600)
         (args.report_dir/"analysis.log").write_text(result.stderr)

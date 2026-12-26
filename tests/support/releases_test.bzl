@@ -13,6 +13,7 @@ def _esp_idf_impl(ctx):
         (["6.0.9", "6.0.10"], "v6.0.10"),
         (["6.1-beta9", "6.1-beta10", "6.1-rc1"], "v6.1-rc1"),
         (["6.1-beta1", "6.1-rc2", "6.1"], "v6.1"),
+        (["6.1", "6.1.0", "6.1.1"], "v6.1.1"),
         (["6.0.99", "6.1-beta1"], "v6.1-beta1"),
         (["6.9", "6.10"], "v6.10"),
     ]:
@@ -39,6 +40,12 @@ def _esp_idf_impl(ctx):
     default = esp_idf_release_selection()
     if not default.error or "Explicit SDK version" not in default.error:
         fail("Missing release selection must fail")
+    for version in ["6.1.1", "v6.1.1"]:
+        patch = esp_idf_release_selection(version)
+        if patch.error or patch.local or patch.version != "v6.1.1":
+            fail("Patch release must retain its exact identity: " + version)
+    if esp_idf_release_download("6.1.1").constraints_url != ESP_IDF_CONSTRAINTS["6.1"].url:
+        fail("Patch release must select its own major/minor constraints series")
     catalog = {}
     keys = {}
     for version in ESP_IDF_RELEASES:
