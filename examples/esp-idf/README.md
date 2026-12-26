@@ -19,7 +19,10 @@ CMake files to the native declarations and explains the important choices.
 
 ## Select the sources once
 
-All projects explicitly select SDK 6.1, ESP32-C6 and CMake v2. They import the SDK
+The firmware projects in the table explicitly select SDK 6.1, ESP32-C6 and
+CMake v2 for application configuration. Bootloader configurations select their
+backend independently. Feature examples below declare their own selections.
+These firmware projects import the SDK
 extension's existing source repository under a readable project-local alias:
 
 ```starlark
@@ -58,7 +61,7 @@ SDK sources avoids duplicate provisioning within a project, not every cache miss
 across independent roots. Editing a mutable SDK tree can rerun Configure because
 its complete inventory is a declared input. Runtime/implementation changes can
 invalidate many actions. See [cache boundaries](../../docs/reference/esp-idf-cache-audit.md)
-and [validation scope](../../docs/testing.md#independent-migration-projects).
+and [validation scope](../../docs/testing/examples.md#independent-migration-projects).
 
 Native declarations separate public `hdrs` from internal headers/additional Files
 in `srcs`. Only supported C/C++/assembly extensions compile independently.
@@ -70,10 +73,6 @@ Ambiguous directory matches fail; header membership alone exports no parent path
 Additional independent feature examples:
 
 - [SPIFFS, raw FATFS and wear-levelling FATFS images](storage/filesystem_images/README.md)
-
-The independent [signed artifact example](security/signed_artifacts/README.md)
-publishes verified executable/data signatures and checked package trust.
-
-The independent [TEE image](security/tee/tee_basic/README.md) and
-[signed TEE OTA](security/tee/tee_secure_ota/README.md) examples use explicit
-forward table/interface Files and independent application/secure configurations.
+- [Signed app/bootloader/data artifacts and encryption flows](security/signed_artifacts/README.md)
+- [Independent ESP-TEE and shared secure services](security/tee/tee_basic/README.md)
+- [Separate signed app and TEE OTA payloads](security/tee/tee_secure_ota/README.md)

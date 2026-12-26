@@ -80,7 +80,7 @@ promise an entirely offline Bazel command. Bazel may communicate with remote cac
 and execution services; explicitly networked repository/integration tests may fetch
 inside isolated nested workspaces. Enforcement requires a supporting sandbox or
 worker policy: `block-network` alone cannot isolate standalone execution and permits
-sandbox-local localhost. See the [network contract](docs/reference/esp-idf-build.md#network-and-process-boundaries). CMake/Ninja,
+sandbox-local localhost. See the [network contract](docs/reference/build/network.md#network-and-process-boundaries). CMake/Ninja,
 compiler and Python must be available for the selected execution host through
 SDK provisioning. Explicit component dependencies include the VFS and UART/USB
 console drivers selected by the configuration.
@@ -98,6 +98,10 @@ Operator device settings and driver code remain outside image action inputs.
 
 ## Public API
 
+The [ESP-IDF feature support overview](docs/reference/esp-idf-support.md) lists
+implemented integrations, unsupported workflows and qualification limits, with
+executed evidence and the corresponding upstream examples.
+
 Load `@rules_esp_idf//esp_idf:defs.bzl` or the matching individual rule entry point:
 
 - `esp_idf_project`: native project name/version, dependency graph, imports and explicit Kconfig/CMake inputs.
@@ -113,7 +117,8 @@ Load `@rules_esp_idf//esp_idf:defs.bzl` or the matching individual rule entry po
   `kconfig_conditions`; `esp_idf_kconfig` composes typed equality, AND, OR and NOT
   over execution-time resolved Kconfig values.
 - `esp_idf_import_project`: exact ESP-IDF CMake project entry with native name/version metadata.
-- `esp_idf_image`: explicit chip and config label; produces ELF, linker map and BIN with separately cached actions.
+- `esp_idf_image`: explicit chip and config label (or an existing unsigned `base` image), with optional local `signing_keys`; produces ELF, linker map and the selected BIN with separately cached actions.
+- `esp_idf_signing_key`: explicit local SDK-bound key declaration for integrated image/data signing and verification; private keys remain outside compiler and package inputs.
 - `esp_idf_partition`: named image/data placement check; produces a proof and forwards original Files.
 - `esp_idf_package`: deterministic checked partitions, their primary table and native
   publication artifacts, including conditional blank_ota_data output.
@@ -121,7 +126,7 @@ Load `@rules_esp_idf//esp_idf:defs.bzl` or the matching individual rule entry po
 For development, invoke the selected SDK's `@example_sdk//tools:flash` with
 `--@rules_esp_idf//tools:package=//app:package` and
 `--@rules_esp_idf//tools:port=/dev/ttyUSB0`. The executable label selects its SDK;
-consumers declare no flash BUILD rule. See [flashing](docs/reference/esp-idf-build.md#flash-package-and-operator-runtime).
+consumers declare no flash BUILD rule. See [flashing](docs/reference/build/flash.md#flash-package-and-operator-runtime).
 
 The SDK owns its interpreter, dependency snapshots and execution-host inventory.
 `execution_hosts` defaults to `["local"]`; add foreign SDK tool-host variants when
@@ -152,7 +157,7 @@ Both MODULE and BUILD select an SDK with `@<sdk>//:sdk`. SDKs expose semantic
 `:constraints`, `:bootloader`, `:components`, `//components:<name>` and
 `//tools:flash` targets.
 Original files are available exclusively from the optional `<sdk>_sources` export;
-SDK metadata files and local runtimes are internal. The [complete facade reference](docs/reference/esp-idf-build.md#module-and-build-ownership)
+SDK metadata files and local runtimes are internal. The [complete facade reference](docs/reference/build/setup.md#module-and-build-ownership)
 defines public labels and repository ownership.
 
 `esp_idf/component_manager.bzl` provides `esp_idf_component_manager.from_manifest` for automatic
@@ -162,7 +167,7 @@ active source/version solution. Conditional branches can provision extra candida
 The configure action runs the SDK solver offline against declared catalogs and
 imports; no image action downloads dependencies. Public source views and manual
 immutable repositories remain supported. See the
-[source catalog contract](docs/reference/esp-idf-build.md#manifest-source-catalogs).
+[source catalog contract](docs/reference/build/sources.md#manifest-source-catalogs).
 
 The facade's bootloader project provides `EspIdfProjectInfo` consumed by a normal
 config/image. Its original CMakeLists defines startup, settings and
@@ -193,3 +198,12 @@ GitHub Actions validates `main`, pull requests and explicit SDK-test invocations
 Consumers own application CI and deployment. The
 [explicit-input principle](docs/adr/0001-independent-rules-module.md#explicit-inputs-and-selection)
 forbids speculative project/host discovery. Default pins are explicit declarations.
+
+## Documentation by task
+
+Use the [documentation task index](docs/README.md#find-the-right-contract) to find
+the complete contract. The [build index](docs/reference/esp-idf-build.md),
+[cache reference](docs/reference/esp-idf-cache-audit.md) and [testing guide](docs/testing.md)
+explain build setup, reuse boundaries and validation scope, with links to the
+corresponding detailed contracts. The [thematic ADR index](docs/adr/README.md)
+explains why the boundaries exist.

@@ -3,6 +3,7 @@ package(default_visibility = ["//visibility:public"])
 test_suite(
     name = "esp_idf_unit_tests",
     tests = [
+        "//tests/documentation:esp_idf_documentation_test",
         "//tests/unit:esp_idf_bindings_test",
         "//tests/unit:esp_idf_build_execution_test",
         "//tests/unit:esp_idf_build_system_test",

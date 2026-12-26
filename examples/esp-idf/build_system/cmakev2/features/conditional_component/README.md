@@ -48,6 +48,20 @@ planning can observe candidate files. Disabled implementations must not produce
 compiler/archive actions or exported interfaces. The integration case checks
 symbol exclusion separately from a successful build.
 
+The disabled variant removes compile/link participation after analysis has
+already collected the candidates. These selection edges distinguish that late
+choice from acquisition and planning, which may still observe candidate Files.
+They create no new Bazel targets.
+
+```mermaid
+flowchart TD
+  D["Analysis: declared logging/math candidates and their Files"] --> K["Execution: resolve original Kconfig predicates"]
+  K -->|"predicate true"| A["Active dependency and public interface"]
+  A --> U["Member compile/archive actions and image link"]
+  K -->|"predicate false"| N["No interface or compile/archive participation from this edge"]
+  D -.->|"acquisition/planning may still observe candidates"| P["Candidate preparation remains possible"]
+```
+
 ## Source and project setup
 
 [Original project CMake](https://github.com/espressif/esp-idf/blob/v6.1/examples/build_system/cmakev2/features/conditional_component/CMakeLists.txt) and [main component CMake](https://github.com/espressif/esp-idf/blob/v6.1/examples/build_system/cmakev2/features/conditional_component/main/CMakeLists.txt)

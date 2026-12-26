@@ -16,6 +16,7 @@ esp_idf/
   kconfig.bzl                Pure equals/all_of/any_of/not_ condition helpers
   esp_idf_project.bzl        Native project name/version and explicit inputs
   esp_idf_image.bzl          Chip-bound ELF/map/BIN build entry
+  esp_idf_signing_key.bzl    Native SDK key metadata and derived public verification File
   esp_idf_config.bzl          Explicit SDK/project/defaults in the image chip context
   repositories.bzl           Public source views for consumer-owned component sources
   extensions.bzl             Public SDK selection and executable inventory
@@ -81,6 +82,7 @@ esp_idf/
       generators.bzl         Independent native producer action templates
       partition_tables.bzl   Config-owned native tables and layout compatibility proofs
       publication.bzl        Checked partitions and native-aware package actions
+      security.bzl           Separate security planning/signing/verification actions
       flash_runtime.bzl      Local operator platform/Python normalization
       execution_policy.bzl   BUILD-only block-network requirements for image subprocesses
       compilation_tools.bzl  Private response-plan/launch capability forwarding
@@ -119,7 +121,11 @@ esp_idf/
       tools.py               SDK generator protocol adapters
       producers.py           Isolated native producer execution with stable relative aliases
       publication.py         Canonical table/placement evidence and flash manifests
+      security.py            SDK espsecure transforms and public signature evidence
+      security_entry.py      Isolated security capability with SDK snapshot guard
       flash*.py              Operator-only driver and package validation
+      provision_command*.py  Explicit confirmed V1 bootstrap operator entry
+      provision_policy.py    Public package hashes and SDK eFuse read-only preflight
 tests/
   unit/                      Parsers, canonical identities and runtime contracts
   analysis/                  Starlark provider/action and invalid-request tests
@@ -143,15 +149,23 @@ AGENTS.md                    Module-scoped agent instructions
 CONTRIBUTING.md              Contributor workflow
 ```
 
+`docs/reference/esp-idf-support.md` owns the central ESP-IDF feature status,
+qualification limits and links to executed evidence. Detailed public behavior
+stays in build references; test topics own their measured results.
+
+The [public API inventory](esp-idf-api.md) lists BUILD declarations, MODULE
+extensions, providers, artifact selections and operator arguments. It owns the
+interface list; topic references own detailed behavior and cache boundaries.
+
 ## Generated Repository Families
 
-The [build reference](esp-idf-build.md#module-and-build-ownership) defines
+The [build reference](build/setup.md#module-and-build-ownership) defines
 supported target facades. Apparent repository names are imported with `use_repo`;
 Bzlmod canonical repository names are never a consumer contract.
 
 | Repository family | Ownership and supported access |
 | --- | --- |
-| `<sdk>` | Public semantic SDK/components and `//tools:flash` |
+| `<sdk>` | Public semantic SDK/components and SDK-local `//tools:flash`, `:encrypted-flash`, `:encrypt`, `:provision-v1`; see the [public API inventory](esp-idf-api.md#public-repository-labels-and-operator-commands). |
 | `<sdk>_sources` | Optional public original source Files and `:sources`; same extraction |
 | `<catalog>` | Public `:components`, `:catalog` and `//components:<identity>` |
 | `<selection>` from `esp_idf_tools` | Public `:request` selection artifact |
@@ -224,12 +238,18 @@ All permanent tests and diagnostic probes belong under `tests/`. See
 GitHub workflows become active when this module is a repository root. Consumer
 repositories own their application CI and deployment policy.
 
-The public `esp_idf_signing_key` declaration supplies explicit local key Files.
-Image and raw-data partition owners register signing/verification actions through
-`esp_idf/private/rules/security.bzl`. SDK-local flash, encryption and V1 provisioning
-commands under `esp_idf/private/commands/` bind operator inputs outside artifact actions.
+The operator-only `runtime/encryption_command.py` and its SDK command/runtime
+binding consume checked packages outside productive artifact actions. The small
+`encryption_policy.py` validates public manifests. `importer/tee.py` adapts explicit
+TEE configuration and header snapshots; its CMake programs live in the declared
+`templates/cmake/tee_*.cmake.j2` files. Independent filesystem, signing and TEE
+examples live under the existing `examples/esp-idf/storage` and `security` trees.
 
-`esp_idf/private/importer/tee.py` and its complete CMake templates adapt the
-selected SDK service protocol. Configurations bind application table/interface
-Files forward into an independent secure project; no nested SDK build owns
-productive compilation. Test drivers and explicit service fixtures stay in tests/.
+Documentation has canonical thematic detail under `docs/reference/build/`,
+`docs/reference/cache/` and `docs/testing/`. The build, cache and testing entry
+pages explain their subjects and guide readers to the relevant detail. Stable
+section URLs use headings or explicit anchors at those entries. ADRs retain
+rationale and alternatives; `docs/documentation.md` specifies authoring and
+visualization rules. `tests/documentation/` owns current API/URL/navigation/link/diagram checks
+and their reviewed content fixture, with Bazel test entry points. Documentation
+and validation tools do not enter productive SDK/runtime input closures.

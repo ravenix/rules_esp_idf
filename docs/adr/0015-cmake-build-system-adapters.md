@@ -102,6 +102,29 @@ but only declared manifest roots are evaluated. Newer native manifest protocols
 remain upstream-owned. Component inclusion completes before executable setup;
 deferred hooks only export metadata and cannot add component subdirectories late.
 
+The important ordering difference is where requirements become active. These
+paths compare the lifecycle ordering just described; both publish the same model
+schema, but neither path may add components during deferred export. The v2
+downloader guard rejects unexpected/enabled acquisition rather than running it.
+
+```mermaid
+flowchart LR
+  subgraph V1["Classic lifecycle"]
+    D["project.cmake discovery"] --> M["Declared manifests: upstream parser"]
+    M --> R["Early requirement expansion"]
+    R --> C["Native configuration"]
+    C --> E["Metadata export or property adapter"]
+  end
+  subgraph V2["v2 lifecycle; downloader disabled"]
+    I["SDK initialization"] --> N["Native/declared manifest injection"]
+    N --> K["Kconfig and component inclusion"]
+    K --> X["Executable setup"]
+    X --> F["Deferred metadata export only"]
+  end
+  E --> S["Shared canonical snapshot schema"]
+  F --> S
+```
+
 ### Kconfig Convergence
 
 Resolve declared defaults, project Kconfig and available component Kconfig before
@@ -119,6 +142,25 @@ configuration needed by manifest interpretation. An unrelated final configure er
 remains fatal. The final model and generated configuration must agree on the complete
 resolved Kconfig digest. This can add work inside a configure action; it is not a
 second image build or a source-selection bootstrap command for users.
+
+The convergence loop is bounded within one configuration action over declared
+catalogs. Adjacent equal signatures allow final digest validation; a cycle,
+exhausted budget or unrelated configure error ends in failure. Arrows are
+iterations and outcomes, not additional image builds.
+
+```mermaid
+flowchart TD
+  I["Independent initial SDKCONFIG"] --> C["Configure selected backend"]
+  C --> R["Resolved Kconfig and active requirements"]
+  R --> D{"Compare selection signatures"}
+  D -->|"adjacent equal signatures"| V["Validate complete final Kconfig digest"]
+  V -->|"model and configuration agree"| M["Final model/support"]
+  V -->|"mismatch"| X["Fail explicitly"]
+  D -->|"changed; pass budget remains"| C
+  D -->|"cycle or exhausted budget"| X
+  R -->|"missing active source or invalid requirements"| X
+  C -->|"unrelated final configure error"| X
+```
 
 ## Manifest Source Catalogs And Offline Resolution
 

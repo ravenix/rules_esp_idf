@@ -1,0 +1,63 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+py_library(
+    name = "esp_idf_documentation",
+    srcs = ["docs_test.py"],
+    imports = ["../.."],
+    deps = ["//tests/support:esp_idf_support"],
+)
+
+py_test(
+    name = "esp_idf_documentation_test",
+    srcs = ["contract_test.py"],
+    data = [
+        ":entry_points.json",
+        "//:esp_idf_distribution_files",
+        "//:esp_idf_sources",
+        "//docs:esp_idf_sources",
+        "//examples/esp-idf:esp_idf_documentation_sources",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "contract_test.py",
+    python_version = "3.12",
+    deps = [":esp_idf_documentation"],
+)
+
+py_test(
+    name = "esp_idf_mermaid_test",
+    srcs = ["mermaid_test.py"],
+    args = ["--require-parser"],
+    data = [
+        "mermaid_parser.mjs",
+        "//:esp_idf_distribution_files",
+        "//:esp_idf_sources",
+        "//docs:esp_idf_sources",
+        "//examples/esp-idf:esp_idf_documentation_sources",
+    ],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "mermaid_test.py",
+    python_version = "3.12",
+    tags = [
+        "local",
+        "manual",
+    ],
+    deps = [":esp_idf_documentation"],
+)
+
+exports_files(["entry_points.json"])
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        "BUILD.bazel",
+        "contract_test.py",
+        "docs_test.py",
+        "entry_points.json",
+        "mermaid_parser.mjs",
+        "mermaid_test.py",
+    ],
+)

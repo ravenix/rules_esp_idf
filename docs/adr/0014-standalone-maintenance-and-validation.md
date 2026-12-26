@@ -46,6 +46,12 @@ or append a chronology of intermediate implementations.
 Review semantic consistency when changing an ADR, and update affected API references,
 examples and explanatory paragraphs together.
 
+Current references and ADRs describe implemented contracts and actual limits.
+Implementation plans, rollout checklists and candidate public interfaces belong
+in conversation or issue/PR planning, not the current reference. An unsupported
+feature is documented by its present status and scope; a possible future API is
+not part of that contract. Development alternatives remain available in Git.
+
 Keep validation claims scoped to the measured fixture, revision and method. Action
 counts are not universal budgets. Query-only evidence does not establish native
 execution, and normalized comparison does not establish raw key equality.
@@ -64,7 +70,7 @@ integration tests. A unit-only validation uses direct Python invocations with
 declared package versions already available; it does not run nested Bazel tests.
 The aggregate Bazel unit suite can provision SDK runtimes through its dependencies.
 Static parsing is not Bazel analysis, and fixture definitions are not executed
-cache evidence. [Testing](../testing.md#current-validation-scope) records completed
+cache evidence. [Testing](../testing/overview.md#current-validation-scope) records completed
 unit/analysis, repository/distribution and real-SDK scenarios separately, including
 the selected release, lifecycle and measured cache behavior. An executed subset
 does not establish the full supported SDK/chip/worker matrix. Network-capable test
@@ -97,6 +103,35 @@ purpose and do not establish this first-build contract.
 Agents may execute bazel build/test and wrappers plus query/cquery/aquery. bazel run,
 flashing and hardware access require explicit task authorization. Scoped AGENTS.md
 defines the operational policy.
+
+## Feature Support Qualification
+
+The [ESP-IDF support overview](../reference/esp-idf-support.md) is the canonical
+entry for implemented build integrations, partial/rejected workflows, absent
+adapters and qualification limits. Public references own exact behavior and ADRs
+own rationale; the overview links to those contracts and their executed evidence
+instead of duplicating their complete instructions. SDK examples identify the
+upstream feature; an example link alone does not establish that it was migrated
+or executed with these rules.
+
+Before promoting a build integration to supported, execute a representative
+native SDK case that checks the requested configuration, real output semantics,
+relevant errors and affected edit/return/cache boundary. Add missing validation
+first. Record the SDK, chip, CMake lifecycle, worker, cache initialization and
+artifact demand in the testing topic, with a reproducible Bazel entry point.
+Unit/analysis tests remain the correct evidence for pure declarations and parser
+contracts; they do not establish native SDK workflow support. A passing rejection
+test establishes the documented failure, never a successful native workflow.
+Host signing interoperability does not qualify every native security profile.
+
+Do not infer universal SDK/chip/host compatibility from a catalog entry or one
+successful combination. Keep implemented but unqualified combinations distinct
+from workflows with a known unsupported contract. Device boot, driver/protocol
+behavior, OTA deployment, eFuse provisioning and remote-worker acceptance require
+their own matching evidence and authorization. Source/runtime/input-definition
+changes require reassessing affected claims; documentation-only edits do not
+invalidate measured production execution. Retain the current limitations while
+adding evidence, and keep logs, reports and temporary keys out of Git.
 
 ## Independent Example Validation
 
@@ -145,32 +180,3 @@ complete watches and compiler/worker/operator contracts. Follow
 [Testing](../testing.md) and the
 [cache reference](../reference/esp-idf-cache-audit.md) for executable checks and
 limitations. Keep generated validation reports outside source control.
-
-## Feature Support Qualification
-
-The [ESP-IDF support overview](../reference/esp-idf-build.md) is the canonical
-entry for implemented build integrations, partial/rejected workflows, absent
-adapters and qualification limits. Public references own exact behavior and ADRs
-own rationale; the overview links to those contracts and their executed evidence
-instead of duplicating their complete instructions. SDK examples identify the
-upstream feature; an example link alone does not establish that it was migrated
-or executed with these rules.
-
-Before promoting a build integration to supported, execute a representative
-native SDK case that checks the requested configuration, real output semantics,
-relevant errors and affected edit/return/cache boundary. Add missing validation
-first. Record the SDK, chip, CMake lifecycle, worker, cache initialization and
-artifact demand in the testing topic, with a reproducible Bazel entry point.
-Unit/analysis tests remain the correct evidence for pure declarations and parser
-contracts; they do not establish native SDK workflow support. A passing rejection
-test establishes the documented failure, never a successful native workflow.
-Host signing interoperability does not qualify every native security profile.
-
-Do not infer universal SDK/chip/host compatibility from a catalog entry or one
-successful combination. Keep implemented but unqualified combinations distinct
-from workflows with a known unsupported contract. Device boot, driver/protocol
-behavior, OTA deployment, eFuse provisioning and remote-worker acceptance require
-their own matching evidence and authorization. Source/runtime/input-definition
-changes require reassessing affected claims; documentation-only edits do not
-invalidate measured production execution. Retain the current limitations while
-adding evidence, and keep logs, reports and temporary keys out of Git.

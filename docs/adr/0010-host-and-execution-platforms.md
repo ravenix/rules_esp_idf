@@ -19,6 +19,20 @@ ABI/runtime constraints. It does not emulate Bazel platform selection. Consumers
 register ordinary execution-platform labels; their executor and exec_properties
 remain consumer infrastructure. No arbitrary ambient host override is consulted.
 
+Worker tool selection and firmware machine selection meet at artifact actions.
+The arrows separate these dependencies from the local operator's platform:
+only the checked package crosses to that independently selected command.
+
+```mermaid
+flowchart TD
+I["MODULE execution-host inventory"] --> E["Bazel-selected execution platform"]
+  E --> A["Worker host adapter and tool binding"]
+  T["SDK chip/ABI/libc configuration"] --> B["Target artifact actions"]
+  A --> B
+  L["Local operator platform"] --> O["SDK command after package preparation"]
+  B -->|"checked package"| O
+```
+
 The adapter table contains only upstream tool-host identifiers and their OS/CPU/
 system mapping. Wheel filenames, URLs and Python version inventories do not live in
 that table. Bootstrap wheel selection delegates to rules_python/pip. Cross-resolution

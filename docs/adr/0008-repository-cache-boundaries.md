@@ -140,6 +140,21 @@ They reference real compiler Files instead of copying/mirroring compiler trees i
 SDK repositories. Equal v1 payload digests retain compatibility values even when
 inspection implementation inputs change.
 
+Selection/adapter changes can repeat semantic work while retaining physical
+extraction. The graph separates the implementation/input closures contributing
+to those identities; the operator branch has no edge into extraction or BUILD
+consumers. Equal archive bytes alone are insufficient if extraction's own closure
+changes.
+
+```mermaid
+flowchart TD
+X["Physical extraction implementation and archive spec"] --> P["Extraction identity"]
+  C["Compatibility/selection code and tracked inputs"] --> S["Selection identity"]
+  S --> M["Descriptors, snapshots and BUILD consumers"]
+  P --> M
+  R["Operator-only adapter"] --> O["Local invocation capability"]
+```
+
 Image rules and runtime/importer adapters own action registration and CMake model
 interpretation. Sessions and projections retain action-local state; source templates
 are complete declared runtime data. Script, template, runfile or dependency-layout

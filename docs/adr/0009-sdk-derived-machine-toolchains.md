@@ -5,6 +5,13 @@
 Accepted. BUILD selects image chips; SDK metadata and inspected tools determine
 machine behavior without a rules-owned chip whitelist.
 
+All native ESP chips compatible with the explicitly selected SDK are supported
+equally by the same public rules and architecture/cache contracts. A test or
+example selecting one chip does not establish a preferred target or restrict
+support to that chip. Optional peripherals, signing modes and secondary-core
+workflows follow the SDK's actual capabilities and the implemented feature
+contract; equal support does not invent hardware features or missing adapters.
+
 ## Target Authority
 
 Every `esp_idf_image` declares its chip. Its incoming transition sets the BUILD
@@ -81,5 +88,8 @@ compatibility values without assuming compile sharing.
 
 Source selection, successful graph analysis, actual compilation/linking, executed
 cache reuse, byte reproducibility and hardware behavior remain separate levels.
-Preview chips are selection/analysis evidence until built on a matching host. Each
-SDK/chip/lifecycle needs its own build evidence; a downloadable toolset is insufficient.
+Validation selects representative architecture/backend combinations and changed
+behavior; it does not require an exhaustive per-chip matrix or define a support
+whitelist. Reports identify the exact SDK/chip/lifecycle/worker actually executed.
+SDK preview status remains explicit, and host builds do not certify hardware
+acceptance. A downloadable toolset alone is not evidence of an executed build.

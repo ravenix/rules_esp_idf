@@ -70,7 +70,7 @@ action count are independent architectural concerns.
 Signing is selected on images or raw-data partitions. There are no separate
 signed-image/data wrapper rules, individual load files or compatibility aliases.
 Examples, fixtures and generated API declarations use the integrated interfaces.
-The [public API inventory](../reference/esp-idf-build.md) includes integrated
+The [public API inventory](../reference/esp-idf-api.md) includes integrated
 image/data selection, explicit reuse, native V1 tables, local multi-signatures and
 one-time package purposes with their separate operator entry.
 
@@ -138,11 +138,11 @@ disabled. Missing verification evidence cannot bypass publication. A non-ECDSA
 V1 key binding can preserve unsigned table bytes through an explicit unsigned-table
 plan; it does not claim a signature.
 
-The [native V1 application/table/package fixture](../testing.md#native-v1-application-and-signed-table)
+The [native V1 application/table/package fixture](../testing/security.md#native-v1-application-and-signed-table)
 qualifies SDK 6.1 / ESP32 / CMake v1 reflashable publication, actual SDK verification,
 key/source/data edits, unchanged rebuilds and clean replay. Its public-key changes
 legitimately reach SDK compilation consumers; the unsigned table/layout is reused.
-The [one-time bootstrap/update workflow](../testing.md#native-v1-one-time-bootstrap-and-updates)
+The [one-time bootstrap/update workflow](../testing/security.md#native-v1-one-time-bootstrap-and-updates)
 has separate native SDK and virtual/mocked operator evidence. Representative
 validation follows the actual SDK security scheme and adapter behavior, while
 reports retain their exact execution scope. Host signature primitives alone do
@@ -264,7 +264,7 @@ compilation and linking; configuration comes from declared defaults/Kconfig inpu
 CMake v1/v2 remain explicit metadata interpreters inside BUILD actions, rather
 than an alternative productive compiler build. This decision does not reject all
 imported CMake projects merely because they use an upstream example's name.
-QEMU remains not yet supported and is deferred; it is not deliberately excluded.
+QEMU is not yet supported; it is not deliberately excluded.
 
 ## Conditional Native Table Signing
 

@@ -102,3 +102,21 @@ maintainers, archive URL and integrity. Standalone CI validates an
 extracted release tree as well as the checkout. Neither preparing an archive nor
 this repository automatically publishes a release or registry entry. Publication
 and consumer deployment are separate authorized tasks.
+
+## Documentation Structure And Visual Explanations
+
+Preserve and expand all current contract detail when reorganizing documentation.
+Use canonical thematic pages and entry points that explain the current subject,
+group useful reading paths and describe each linked topic. Keep established
+file/section URLs usable through headings or unobtrusive explicit anchors; avoid
+restructuring narratives and repeated link-only heading trees. Add Mermaid when a reader would otherwise have to reconstruct a
+nontrivial relationship and the visual clarifies a specific question. Introduce
+the concepts first and put the diagram at that explanation, rather than in a
+uniform page-level section. Navigation, simple sequences and topic labels do not
+justify a diagram; link to a canonical model rather than repeating it. Preserve
+the complete prose and review the visual's necessity, placement and meaning with
+its text. Tests validate existing diagrams, not a diagram quota per page. Follow
+[ADR 0021](docs/adr/0021-documentation-information-architecture.md) and the
+[authoring guide](docs/documentation.md), including content, link, Mermaid and
+standalone distribution validation. Keep documentation tools outside production
+SDK/runtime/cache inputs.

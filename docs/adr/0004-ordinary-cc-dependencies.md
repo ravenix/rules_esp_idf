@@ -49,6 +49,24 @@ the owner, including requirements the manifest marks public. Original manifest
 public/private scopes remain unchanged; this is the outer native edge boundary.
 All public/local edges participate in graph, SDK, Kconfig and manifest checks.
 
+A local dependency supplies its public compilation interface to its owner and
+remains linked, while the owner's consumer sees only the exported interface.
+Solid arrows carry compilation settings; dashed arrows carry archive/link
+participation. An additional public path can still export the private dependency's
+interface, as described above.
+
+```mermaid
+flowchart LR
+  X["Private dependency"] -->|"local_deps: public interface"| A["Owner compilation"]
+  Y["Public dependency"] -->|"deps: public interface"| A
+  Y -->|"re-export"| E["Owner exported interface"]
+  H["Owner public headers/includes/defines"] --> E
+  E --> B["Consumer compilation"]
+  X -.->|"archive"| L["Owning image link"]
+  Y -.->|"archive"| L
+  A -.->|"owner objects"| L
+```
+
 The providing package owns generation, source/header membership, include roots,
 bindings, runtime dependencies and ABI defines. Consume complete public upstream
 libraries, not helper targets or another package's generated implementation files.

@@ -91,6 +91,7 @@ filegroup(
         "//tests:esp_idf_sources",
         "//tests/analysis:esp_idf_sources",
         "//tests/distribution:esp_idf_sources",
+        "//tests/documentation:esp_idf_sources",
         "//tests/fixtures:esp_idf_sources",
         "//tests/integration:esp_idf_sources",
         "//tests/repositories:esp_idf_sources",

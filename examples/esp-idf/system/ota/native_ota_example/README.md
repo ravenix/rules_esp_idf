@@ -46,6 +46,20 @@ native/ota_data_initial.bin alongside the separate SDK bootloader and one
 configuration-owned partition table. A full package flash writes those initial
 OTA-data bytes; publishing a standalone application image does not.
 
+The original BIN feeds both placement checks without another compilation. The
+package joins those explicit entries with the bootloader, table and native OTA
+initialization; those publication inputs are absent from a standalone OTA BIN.
+
+```mermaid
+flowchart LR
+  I["One compiled application BIN"] --> F["factory_partition check"]
+  I --> O["ota_0_partition check"]
+  F --> P["Explicit package"]
+  O --> P
+  B["Independent SDK bootloader"] --> P
+  N["Config-owned table and OTA initialization"] --> P
+```
+
 The declared Wi-Fi/debug publication profile derives three `0x140000` application
 slots from the original two-OTA CSV through `example_partitions.bzl`. The final
 slot ends at `0x3d0000`, within 4 MiB. Size, alignment and overlap checks remain
@@ -53,7 +67,7 @@ active. This layout is a profile deviation, not proof that native Bazel needs
 larger partitions than original CMake.
 
 Returning to the original 1 MiB slots requires the matched size comparison in
-[the validation guide](../../../../../docs/testing.md#ota-size-equivalence). SDK-native components
+[the validation guide](../../../../../docs/testing/examples.md#ota-size-equivalence). SDK-native components
 use SDK-derived optimization; this example does not silently force size flags.
 The original OTA `sdkconfig.ci` requests size optimization and TLS-client-only,
 but also switches to Ethernet and changes OTA checks. It is not used as an
