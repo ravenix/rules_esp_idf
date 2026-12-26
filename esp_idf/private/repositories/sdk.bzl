@@ -29,6 +29,9 @@ def _esp_idf_sdk_repository_impl(ctx):
     inventory = json.decode(ctx.read(Label(prefix + "source_inventory.json")))
     bootloader = "components/bootloader/subproject/"
     body += "esp_idf_import_project(name=\"bootloader\", cmake_lists=" + repr(prefix + bootloader + "CMakeLists.txt") + ", srcs=" + repr([prefix + path for path in inventory if path.startswith(bootloader)]) + ")\n"
+    tee = "components/esp_tee/subproject/"
+    if tee + "CMakeLists.txt" in inventory:
+        body += "esp_idf_import_project(name=\"tee\", cmake_lists=" + repr(prefix + tee + "CMakeLists.txt") + ", srcs=" + repr([prefix + path for path in inventory if path.startswith(tee)]) + ")\n"
 
     # Origin: the source repository's complete, declared source_inventory.json.
     # Rationale: a direct native components/<name>/CMakeLists.txt has three segments.

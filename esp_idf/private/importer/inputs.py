@@ -87,6 +87,9 @@ class EspIdfInputScopes:
                 return self.files[path]
             if logical in self.producers:
                 return [logical]
+            if logical in getattr(self.paths, "configure_files", {}):
+                self.files[path] = [logical]
+                return [logical]
             if logical != "$GEN/config/sdkconfig.h":
                 raise ValueError(
                     "No native producer for configure-time input: " + logical

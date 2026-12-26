@@ -35,6 +35,7 @@ if __package__:
     )
     from .ninja import EspIdfPaths, esp_idf_sdk_owner
     from .producers import esp_idf_digest_metadata_sentinel, esp_idf_verification_binding
+    from .tee import esp_idf_prepare_tee, esp_idf_tee_service_roots, esp_idf_tee_snapshot
     from .rendering import EspIdfTemplates
     from .managed_components import esp_idf_configure
 else:  # Direct repository-tool invocation.
@@ -61,6 +62,7 @@ else:  # Direct repository-tool invocation.
     )
     from ninja import EspIdfPaths, esp_idf_sdk_owner
     from producers import esp_idf_digest_metadata_sentinel, esp_idf_verification_binding
+    from tee import esp_idf_prepare_tee, esp_idf_tee_service_roots, esp_idf_tee_snapshot
     from rendering import EspIdfTemplates
     from managed_components import esp_idf_configure
 
@@ -223,6 +225,7 @@ class EspIdfImportSession:
             self.backend,
             bool(self.config.get("project")),
             self.config.get("kconfig_root_roles"),
+            tee=bool(self.config.get("tee")),
         )
         edges = self.managed["profiles"].get(name, {}).get("source_requirements", {})
         edge_file = self.roots["$PROJECT"] / "manifest-edges.json"
@@ -261,6 +264,8 @@ class EspIdfImportSession:
         if self.project:
             resolved = json.loads((self.build / "config/sdkconfig.json").read_text())
             self.digest_stub = esp_idf_digest_metadata_sentinel(resolved, self.config.get("signing"), self.build)
+        self.cmd_tee = []
+        esp_idf_prepare_tee(self)
 
     def prepare_import_configuration(self):
         """Seed an imported project's SDKCONFIG solely from its own declared inputs."""
@@ -347,6 +352,7 @@ class EspIdfImportSession:
                 "-DCMAKE_PROJECT_INCLUDE="
                 + str(self.roots["$PROJECT"] / "project-hook.cmake"),
             ]
+        self.cmd += self.cmd_tee
         if self.signing_stub:
             self.cmd.append("-DSECURE_BOOT_SIGNING_KEY=" + str(self.signing_stub))
             if self.config["signing"].get("public_key"):
@@ -424,6 +430,7 @@ class EspIdfImportSession:
             filename = "Kconfig" if roles[index] == "component" else "Kconfig.projbuild"
             aliases[parent_tokens[path.parent] + "/" + path.name] = self.component_view / ("project_kconfig_" + str(index)) / filename
         self.paths = EspIdfPaths(runtime_roots, aliases, self.owners)
+        esp_idf_tee_snapshot(self)
         self.paths.signing_version = self.config.get("signing", {}).get("version")
         self.description = json.loads(
             (self.build / "project_description.json").read_text()
@@ -447,6 +454,10 @@ class EspIdfImportSession:
             self.snapshot,
             self.project.get("cmake_target", "") if self.project else "",
         )
+        if getattr(self.paths, "configure_files", None):
+            self.profiles[name]["configure_files"] = self.paths.configure_files
+        if getattr(self.paths, "tee", None):
+            self.profiles[name]["tee"] = self.paths.tee
         self.backend.profile(self.profiles[name])
         self.profiles[name] = esp_idf_catalog_profile(
             self.build,
@@ -460,6 +471,7 @@ class EspIdfImportSession:
             snapshot=self.snapshot,
             description=self.description,
         )
+        esp_idf_tee_service_roots(self.profiles[name], self.config.get("tee"))
         self.profiles[name]["common_closure"] = esp_idf_sdk_closure(
             self.profiles[name], []
         )
@@ -487,6 +499,7 @@ class EspIdfImportSession:
             ram_application=(
                 self.profiles[name]["config_values"].get("APP_BUILD_TYPE_RAM") is True
             ),
+            tee_partition_table=self.config.get("tee", {}).get("partition_table"),
             signing_version=self.config.get("signing", {}).get("version"),
             signing_keys=[self.signing_stub, self.source / self.config["signing"]["logical_name"]] if self.config.get("signing") else (),
             manual_digest_key=self.digest_stub,

@@ -20,6 +20,8 @@ from tests.support.paths import esp_idf_bazel
 ESP_IDF_PUBLICATION_EXAMPLES = (
     "storage/filesystem_images",
     "security/signed_artifacts",
+    "security/tee/tee_basic",
+    "security/tee/tee_secure_ota",
 )
 
 
@@ -273,6 +275,7 @@ def esp_idf_examples_main():
                     "Example must have one explicit rules selection: " + example
                 )
             module.write_text(declaration)
+            signed = example in ("security/signed_artifacts", "security/tee/tee_secure_ota")
             if signed:
                 from esp_idf.private.runtime.security import esp_idf_secure
                 esp_idf_secure(["generate-signing-key", "--version", "2", str(project / "release.pem")])

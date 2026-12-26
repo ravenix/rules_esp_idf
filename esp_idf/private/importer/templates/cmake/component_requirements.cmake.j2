@@ -1,3 +1,6 @@
+{% for name, property in resets | default([]) %}
+idf_component_set_property({{ name | cmake_quote }} {{ property }} "")
+{% endfor %}
 {% for name, version in versions %}
 idf_component_set_property({{ name | cmake_quote }} COMPONENT_VERSION {{ version | cmake_quote }})
 {% endfor %}

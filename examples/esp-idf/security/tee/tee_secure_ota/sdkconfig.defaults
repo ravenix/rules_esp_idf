@@ -1,0 +1,10 @@
+# Explicit signing and interactive network inputs for this publication profile.
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="release.pem"
+CONFIG_SECURE_TEE_ATTESTATION=n
+CONFIG_EXAMPLE_WIFI_SSID_PWD_FROM_STDIN=y
+
+# Explicit room for the SDK TEE/Secure-Boot bootloader; native CSV offsets remain automatic.
+CONFIG_PARTITION_TABLE_OFFSET=0x10000

@@ -1,0 +1,17 @@
+{% if yaml %}
+set(esp_idf_secure_service_yaml{% for path in yaml %} {{ path | cmake_quote }}{% endfor %})
+idf_build_set_property(CUSTOM_SECURE_SERVICE_YAML "${esp_idf_secure_service_yaml}")
+{% endif %}
+{% if components %}
+set(esp_idf_secure_service_components{% for component in components %} {{ component | cmake_quote }}{% endfor %})
+set(esp_idf_secure_service_directories{% for path in directories %} {{ path | cmake_quote }}{% endfor %})
+idf_build_set_property(CUSTOM_SECURE_SERVICE_COMPONENT "${esp_idf_secure_service_components}")
+idf_build_set_property(CUSTOM_SECURE_SERVICE_COMPONENT_DIR "${esp_idf_secure_service_directories}")
+{% endif %}
+{% if mode == "application" %}
+function(esp_idf_capture_tee_headers)
+  idf_build_get_property(headers SECURE_SERVICE_HEADERS_DIR)
+  file(WRITE "${CMAKE_BINARY_DIR}/esp-idf-tee-headers.path" "${headers}\n")
+endfunction()
+cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL esp_idf_capture_tee_headers)
+{% endif %}

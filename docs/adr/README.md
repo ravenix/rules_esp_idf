@@ -28,3 +28,5 @@ form one current contract, with its rationale, failures and measured limits.
 
 - [Signed artifact boundaries](0018-signed-artifact-boundaries.md) define integrated local-key signing and checked trust.
 - [Plaintext packages and operator flash encryption](0019-flash-encryption-operator-boundary.md) separate device inputs from build artifacts.
+
+- [Independent TEE images](0020-independent-tee-images.md) bind forward table/interface Files and independent compile owners.

@@ -22,6 +22,7 @@ py_library(
         "producers.py",
         "rendering.py",
         "source_inputs.py",
+        "tee.py",
     ],
     data = glob(["templates/**/*.j2"]),
     imports = ["../../.."],
@@ -54,6 +55,7 @@ exports_files(
         "rendering.py",
         "inputs.py",
         "source_inputs.py",
+        "tee.py",
         "lock_import.py",
         "model.py",
         "ninja.py",
@@ -91,6 +93,7 @@ filegroup(
         "producers.py",
         "rendering.py",
         "source_inputs.py",
+        "tee.py",
     ] + glob(["templates/**/*.j2"]),
     visibility = ["//visibility:public"],
 )

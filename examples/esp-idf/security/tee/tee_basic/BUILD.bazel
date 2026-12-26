@@ -1,0 +1,121 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_config", "esp_idf_image", "esp_idf_import_component", "esp_idf_import_project", "esp_idf_package", "esp_idf_partition")
+
+esp_idf_import_component(
+    name = "service",
+    srcs = ["@esp_idf_example_sources//:sources"],
+    cmake_lists = "@esp_idf_example_sources//:examples/security/tee/tee_basic/components/example_secure_service/CMakeLists.txt",
+    component_name = "example_secure_service",
+)
+
+esp_idf_import_project(
+    name = "project",
+    srcs = ["@esp_idf_example_sources//:sources"],
+    cmake_lists = "@esp_idf_example_sources//:examples/security/tee/tee_basic/CMakeLists.txt",
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_basic/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = ":project",
+    sdk = "@example_sdk//:sdk",
+    tee_mode = "application",
+    tee_service_yaml = ["@esp_idf_example_sources//:examples/security/tee/tee_basic/components/example_secure_service/sec_srv_tbl_example.yml"],
+    tee_services = [":service"],
+)
+
+filegroup(
+    name = "table",
+    srcs = [":configuration"],
+    output_group = "esp_idf_partition_table",
+)
+
+esp_idf_config(
+    name = "tee_configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_basic/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = "@example_sdk//:tee",
+    sdk = "@example_sdk//:sdk",
+    tee_deps = ["@tee_components//:components"],
+    tee_mode = "secure",
+    tee_partition_table = ":table",
+    tee_service_yaml = ["@esp_idf_example_sources//:examples/security/tee/tee_basic/components/example_secure_service/sec_srv_tbl_example.yml"],
+    tee_services = [":service"],
+)
+
+esp_idf_config(
+    name = "boot_configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_basic/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+)
+
+esp_idf_image(
+    name = "image",
+    chip = "esp32c5",
+    config = ":configuration",
+)
+
+esp_idf_image(
+    name = "tee_image",
+    chip = "esp32c5",
+    config = ":tee_configuration",
+)
+
+esp_idf_image(
+    name = "boot_image",
+    chip = "esp32c5",
+    config = ":boot_configuration",
+)
+
+esp_idf_partition(
+    name = "app",
+    image = ":image",
+    partition = "factory",
+)
+
+esp_idf_partition(
+    name = "tee",
+    image = ":tee_image",
+    layout = ":image",
+    partition = "tee",
+)
+
+esp_idf_partition(
+    name = "boot",
+    image = ":boot_image",
+    layout = ":image",
+    partition = "bootloader",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":app",
+        ":tee",
+        ":boot",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+        "sdkconfig.defaults",
+    ],
+    visibility = ["//visibility:public"],
+)

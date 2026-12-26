@@ -100,6 +100,8 @@ class EspIdfArchiveTest(unittest.TestCase):
         )
         projects = [
             "security/signed_artifacts",
+            "security/tee/tee_basic",
+            "security/tee/tee_secure_ota",
             "storage/filesystem_images",
             "get-started/hello_world",
             "storage/nvs/nvs_rw_value",

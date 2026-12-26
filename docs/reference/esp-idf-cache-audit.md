@@ -699,3 +699,25 @@ SDK-free provider forwarding alone does not establish cross-invocation path/cach
 identity for that setting-based interface. No global naming flag, stripped path,
 network opt-out, reduced input closure or uncached-action workaround is required
 by the runtime-selected V1 workflow.
+
+An independent TEE config binds a forward partition-table File, its own defaults,
+explicit component selections and service YAML. Its generated interface headers
+are canonical configured snapshots bound only to actual consuming units.
+Application and TEE bodies retain separate compile/archive/link owners; shared
+interface changes reach both required consumer sets. Application service imports
+can declare their interface Files separately from
+secure implementation Files when their native CMake branch is interface-only.
+Sharing an implementation in an exported include scope legitimately binds it to
+conservative macro-include/linker fallbacks; keep those complete File unions.
+Public include directories contain interface headers, keeping implementation
+directories outside consumers' textual-input scopes as in the SDK TEE example.
+Shared interface edits can still reach broad native SDK include scopes under
+the existing conservative header bindings; they do not carry the one-unit body
+edit budget. Content-equal objects/archives retain their downstream cache reuse.
+
+Native archive member names are ordered recipe data, preserving SDK linker
+placement while retaining one
+action per archive and the existing module object paths. Disabled TEE symbols
+do not widen ordinary layout evidence. See [Testing](../testing.md) for executed
+body/key/interface changes, input returns and disk replay; these contracts do
+not establish hardware acceptance or remote-cache transport.

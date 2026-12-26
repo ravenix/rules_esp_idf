@@ -243,6 +243,7 @@ exports_files(
         "host_tools_test.py",
         "runtime_test.py",
         "security_test.py",
+        "tee_test.py",
         "encryption_test.py",
         "starlark_test.bzl",
         "sdk_contract_test.py",
@@ -282,6 +283,7 @@ filegroup(
         "source_inputs_test.py",
         "starlark_test.bzl",
         "structure_test.py",
+        "tee_test.py",
         "tools_test.py",
     ],
     visibility = ["//visibility:public"],
@@ -392,6 +394,8 @@ py_test(
         "//examples/esp-idf/get-started/hello_world:esp_idf_sources",
         "//examples/esp-idf/protocols/http_server/file_serving:esp_idf_sources",
         "//examples/esp-idf/security/signed_artifacts:esp_idf_sources",
+        "//examples/esp-idf/security/tee/tee_basic:esp_idf_sources",
+        "//examples/esp-idf/security/tee/tee_secure_ota:esp_idf_sources",
         "//examples/esp-idf/storage/filesystem_images:esp_idf_sources",
         "//examples/esp-idf/storage/nvs/nvs_rw_value:esp_idf_sources",
         "//examples/esp-idf/system/ota/native_ota_example:esp_idf_sources",
@@ -443,4 +447,14 @@ py_test(
         "//esp_idf/private/runtime:security_sources",
         "@esp_idf_runtime//:flash",
     ],
+)
+
+py_test(
+    name = "esp_idf_tee_test",
+    srcs = ["tee_test.py"],
+    imports = ["../.."],
+    legacy_create_init = False,
+    main = "tee_test.py",
+    python_version = "3.12",
+    deps = ["//esp_idf/private/importer:esp_idf_importer"],
 )

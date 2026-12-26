@@ -370,6 +370,11 @@ def esp_idf_native_producers(build, paths, snapshot, profile):
             name, entry = entries[0]
             artifact = dict(name=name, output=graph.logical(filename), offset=int(offset, 0),
                 encrypted=entry["encrypted"] in ("true", True), **esp_idf_sdk_flash_policy(name))
+            # Origin: esp_tee/project_include.cmake's external image/flash contract.
+            # Rationale: the explicit independent TEE image is an executable
+            # binding; it must never become a nested generic build producer.
+            if getattr(paths, "tee", {}).get("mode") == "application" and artifact["output"] == "$GEN/esp_tee/esp_tee.bin":
+                artifact.update(binding="image", role="tee")
             if artifact["binding"] == "producer":
                 graph.bind_publication_output(artifact["output"], getattr(snapshot, "targets", {}).values())
                 if artifact["output"] not in graph.edges:

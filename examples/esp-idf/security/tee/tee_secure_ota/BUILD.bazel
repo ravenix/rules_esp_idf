@@ -1,0 +1,145 @@
+load("@rules_esp_idf//esp_idf:defs.bzl", "esp_idf_config", "esp_idf_image", "esp_idf_import_component", "esp_idf_import_project", "esp_idf_package", "esp_idf_partition", "esp_idf_signing_key")
+
+esp_idf_import_component(
+    name = "protocol",
+    srcs = ["@esp_idf_example_sources//:sources"],
+    cmake_lists = "@esp_idf_example_sources//:examples/common_components/protocol_examples_common/CMakeLists.txt",
+    component_name = "protocol_examples_common",
+)
+
+esp_idf_import_component(
+    name = "ota_ops",
+    srcs = ["@esp_idf_example_sources//:sources"],
+    cmake_lists = "@esp_idf_example_sources//:components/esp_tee/subproject/components/tee_ota_ops/CMakeLists.txt",
+    component_name = "tee_ota_ops",
+)
+
+esp_idf_import_project(
+    name = "project",
+    srcs = ["@esp_idf_example_sources//:sources"],
+    cmake_lists = "@esp_idf_example_sources//:examples/security/tee/tee_secure_ota/CMakeLists.txt",
+    imports = [
+        ":ota_ops",
+        ":protocol",
+    ],
+)
+
+esp_idf_signing_key(
+    name = "release",
+    key = "release.pem",
+    logical_name = "release.pem",
+    sdk = "@example_sdk//:sdk",
+    version = 2,
+)
+
+esp_idf_config(
+    name = "configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_secure_ota/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = ":project",
+    sdk = "@example_sdk//:sdk",
+    signing_key = ":release",
+    tee_deps = ["@network_components//:components"],
+    tee_mode = "application",
+)
+
+filegroup(
+    name = "table",
+    srcs = [":configuration"],
+    output_group = "esp_idf_partition_table",
+)
+
+esp_idf_config(
+    name = "tee_configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_secure_ota/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = "@example_sdk//:tee",
+    sdk = "@example_sdk//:sdk",
+    signing_key = ":release",
+    tee_deps = ["@tee_components//:components"],
+    tee_mode = "secure",
+    tee_partition_table = ":table",
+)
+
+esp_idf_config(
+    name = "boot_configuration",
+    build_system = "v1",
+    defaults = [
+        "@esp_idf_example_sources//:examples/security/tee/tee_secure_ota/sdkconfig.defaults",
+        "sdkconfig.defaults",
+    ],
+    project = "@example_sdk//:bootloader",
+    sdk = "@example_sdk//:sdk",
+    signing_key = ":release",
+)
+
+esp_idf_image(
+    name = "app_payload",
+    chip = "esp32c5",
+    config = ":configuration",
+    signing_keys = [":release"],
+)
+
+esp_idf_partition(
+    name = "app",
+    image = ":app_payload",
+    layout = ":app_payload",
+    partition = "ota_0",
+)
+
+esp_idf_image(
+    name = "tee_payload",
+    chip = "esp32c5",
+    config = ":tee_configuration",
+    signing_keys = [":release"],
+)
+
+esp_idf_partition(
+    name = "tee",
+    image = ":tee_payload",
+    layout = ":app_payload",
+    partition = "tee_0",
+)
+
+esp_idf_image(
+    name = "boot_payload",
+    chip = "esp32c5",
+    config = ":boot_configuration",
+    signing_keys = [":release"],
+)
+
+esp_idf_partition(
+    name = "boot",
+    image = ":boot_payload",
+    layout = ":app_payload",
+    partition = "bootloader",
+)
+
+esp_idf_package(
+    name = "package",
+    partitions = [
+        ":app",
+        ":tee",
+        ":boot",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        ".gitignore",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+        "sdkconfig.defaults",
+    ],
+    visibility = ["//visibility:public"],
+)

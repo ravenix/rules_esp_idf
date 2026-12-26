@@ -1083,6 +1083,16 @@ class EspIdfProjectArtifactTest(unittest.TestCase):
             ],
         )
 
+    def test_tee_size_policy_binds_the_actual_declared_table_operand(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            table = root / "selected-table.bin"
+            snapshot = self.snapshot(root, ["elf2image"], ["partition", "--type", "app", "--subtype", "tee_0", str(table)])
+            _, policy = build_system.esp_idf_artifact_recipes(root, snapshot, tee_partition_table=table)
+            self.assertEqual(policy, dict(type="tee_partition", subtype="tee_0"))
+            with self.assertRaisesRegex(ValueError, "declared partition table"):
+                build_system.esp_idf_artifact_recipes(root, snapshot, tee_partition_table=root / "other.bin")
+
     def test_image_arguments_and_region_come_from_commands_not_names(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -29,6 +29,7 @@ test_suite(
         "//tests/unit:esp_idf_security_test",
         "//tests/unit:esp_idf_source_inputs_test",
         "//tests/unit:esp_idf_structure_test",
+        "//tests/unit:esp_idf_tee_test",
         "//tests/unit:esp_idf_tools_test",
     ],
 )

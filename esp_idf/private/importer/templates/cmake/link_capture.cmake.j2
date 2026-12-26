@@ -1,3 +1,8 @@
+{% if tee | default(false) %}
+if(DEFINED ESP_IDF_TEE_EXTERNAL)
+  include("${ESP_IDF_TEE_EXTERNAL}")
+endif()
+{% endif %}
 
 function(esp_idf_record_strong_links target)
   set_property(GLOBAL APPEND PROPERTY "ESP_IDF_STRONG_LINKS_${target}" ${ARGN})

@@ -16,6 +16,9 @@ ESP_IDF_TEMPLATE_NAMES = frozenset(
         "cmake/component_requirements.cmake.j2",
         "cmake/link_capture.cmake.j2",
         "cmake/toolchain.cmake.j2",
+        "cmake/tee_external.cmake.j2",
+        "cmake/tee_python.cmd.j2",
+        "cmake/tee_services.cmake.j2",
         "asm/embedded.S.j2",
     }
 )

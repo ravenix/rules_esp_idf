@@ -228,3 +228,8 @@ The public `esp_idf_signing_key` declaration supplies explicit local key Files.
 Image and raw-data partition owners register signing/verification actions through
 `esp_idf/private/rules/security.bzl`. SDK-local flash, encryption and V1 provisioning
 commands under `esp_idf/private/commands/` bind operator inputs outside artifact actions.
+
+`esp_idf/private/importer/tee.py` and its complete CMake templates adapt the
+selected SDK service protocol. Configurations bind application table/interface
+Files forward into an independent secure project; no nested SDK build owns
+productive compilation. Test drivers and explicit service fixtures stay in tests/.

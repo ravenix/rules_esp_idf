@@ -74,6 +74,8 @@ def esp_idf_context_semantics(profile):
         "resolved_sources",
         "executable",
         "configure_links",
+        "configure_files",
+        "tee",
         "image",
         "size_policy",
     }

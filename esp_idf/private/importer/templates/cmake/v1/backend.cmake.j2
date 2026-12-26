@@ -8,15 +8,32 @@ function(__component_get_requirements)
   ___component_get_requirements(${ARGN})
   idf_build_get_property(targets __COMPONENT_TARGETS)
   set(manifests "")
+{% if tee | default(false) %}
+  set(esp_idf_native_requirements "{}")
+{% endif %}
   foreach(target IN LISTS targets)
     __component_get_property(name ${target} COMPONENT_NAME)
     __component_get_property(dir ${target} COMPONENT_DIR)
     list(APPEND manifests "${name}" "${dir}")
+{% if tee | default(false) %}
+    string(JSON esp_idf_native_requirements SET "${esp_idf_native_requirements}" "${name}" "{}")
+    foreach(property REQUIRES PRIV_REQUIRES MANAGED_REQUIRES MANAGED_PRIV_REQUIRES)
+      __component_get_property(entries ${target} ${property})
+      make_json_list("${entries}" entries)
+      string(JSON esp_idf_native_requirements SET "${esp_idf_native_requirements}" "${name}" "${property}" "${entries}")
+    endforeach()
+{% endif %}
   endforeach()
   if(manifests)
     idf_build_get_property(python PYTHON)
+{% if tee | default(false) %}
+    file(WRITE "${CMAKE_BINARY_DIR}/bazel-native-requirements.json" "${esp_idf_native_requirements}")
+    execute_process(COMMAND "${python}" "{{ adapter }}" --manifests-native
+      "${CMAKE_BINARY_DIR}/bazel-manifests.cmake" "${CMAKE_BINARY_DIR}/bazel-native-requirements.json" ${manifests}
+{% else %}
     execute_process(COMMAND "${python}" "{{ adapter }}" --manifests
       "${CMAKE_BINARY_DIR}/bazel-manifests.cmake" ${manifests}
+{% endif %}
       RESULT_VARIABLE result)
     if(NOT result EQUAL 0)
       message(FATAL_ERROR "ESP-IDF declared manifest import failed")

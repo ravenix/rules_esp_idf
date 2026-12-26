@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from esp_idf.private.common.serialization import esp_idf_digest
 from esp_idf.private.runtime import publication, producers
 
 
@@ -280,6 +281,61 @@ class EspIdfPublicationTest(unittest.TestCase):
         evidence = json.loads(Path(boot["validation"]).read_text())
         self.assertEqual((evidence["offset"], evidence["limit"]), (0, settings["PARTITION_TABLE_OFFSET"]))
         self.assertEqual(self.package([boot])["flash_files"]["0x0"], "boot.bin")
+
+    def test_disabled_tee_symbols_do_not_change_existing_layout_evidence(self):
+        baseline = publication._esp_idf_layout_settings(self.settings)
+        self.assertEqual(baseline, publication._esp_idf_layout_settings(dict(
+            self.settings, SECURE_ENABLE_TEE=False, SECURE_TEE_IRAM_SIZE=0xC000)))
+        enabled = publication._esp_idf_layout_settings(dict(self.settings, SECURE_ENABLE_TEE=True))
+        self.assertNotEqual(baseline, enabled)
+
+    def test_tee_placement_requires_native_policy_and_the_configured_table_digest(self):
+        values = dict(self.settings, SECURE_ENABLE_TEE=True)
+        self.table["layout_config"] = publication._esp_idf_layout_settings(values)[1]
+        # Synthetic SDK-resolved TEE subtype; production obtains it from SUBTYPES.
+        self.table["partitions"]["tee_0"] = dict(offset=262144, size=65536, type=0, subtype=48, executable_kind="tee", tee_slot="tee_0")
+        self.table["tee_interface_sha256"] = esp_idf_digest({"service.h": "declared interface"})
+        self.write("table.json", self.table)
+        profile = dict(config_values=values, size_policy=dict(type="tee_partition", subtype="tee_0"),
+                       tee=dict(mode="secure", partition_table_sha256=self.table["binary_sha256"], interface_sha256=self.table["tee_interface_sha256"]))
+        self.write("tee.json", dict(profiles=dict(build=profile)))
+        tee = self.partition_binding("tee", partition="tee_0", model="tee.json")
+        self.package([tee])
+        profile["tee"]["interface_sha256"] = "different service interface"
+        self.write("tee.json", dict(profiles=dict(build=profile)))
+        with self.assertRaisesRegex(ValueError, "interfaces differ"):
+            self.partition_binding("wrong_interface", partition="tee_0", model="tee.json")
+        profile["tee"].pop("interface_sha256")
+        self.write("tee.json", dict(profiles=dict(build=profile)))
+        with self.assertRaisesRegex(ValueError, "interfaces differ"):
+            self.partition_binding("missing_interface", partition="tee_0", model="tee.json")
+        profile["tee"]["interface_sha256"] = self.table["tee_interface_sha256"]
+        self.write("tee.json", dict(profiles=dict(build=profile)))
+        with self.assertRaisesRegex(ValueError, "typed TEE"):
+            self.partition_binding("wrong_tee", partition="factory", model="tee.json")
+        with self.assertRaisesRegex(ValueError, "typed image"):
+            self.partition_binding("untyped_tee", partition="tee_0")
+        profile["tee"]["partition_table_sha256"] = "different table"
+        self.write("tee.json", dict(profiles=dict(build=profile)))
+        with self.assertRaisesRegex(ValueError, "configured with another"):
+            self.partition_binding("stale_tee", partition="tee_0", model="tee.json")
+
+    def test_secondary_tee_placement_preserves_the_native_primary_size_check(self):
+        values = dict(self.settings, SECURE_ENABLE_TEE=True)
+        self.table["layout_config"] = publication._esp_idf_layout_settings(values)[1]
+        # Synthetic SDK enums; the primary reference is intentionally smaller
+        # than this test's payload to distinguish it from the selected slot.
+        self.table["partitions"].update(
+            tee_0=dict(offset=262144, size=1, type=0, subtype=48, executable_kind="tee", tee_slot="tee_0"),
+            tee_1=dict(offset=327680, size=65536, type=0, subtype=49, executable_kind="tee", tee_slot="tee_1"))
+        interface = esp_idf_digest({"service.h": "declared interface"})
+        self.table["tee_interface_sha256"] = interface
+        self.write("table.json", self.table)
+        self.write("tee.json", dict(profiles=dict(build=dict(config_values=values,
+            size_policy=dict(type="tee_partition", subtype="tee_0"),
+            tee=dict(mode="secure", interface_sha256=interface, partition_table_sha256=self.table["binary_sha256"])))))
+        with self.assertRaisesRegex(ValueError, "partition allows"):
+            self.partition_binding("secondary", partition="tee_1", model="tee.json")
 
     def test_partition_names_do_not_override_manifest_fields(self):
         self.table["partitions"]["flash_files"] = self.table["partitions"].pop("storage")

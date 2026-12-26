@@ -41,12 +41,13 @@ class EspIdfHarnessContext:
     components: tuple[str, ...]
     manifests: tuple[str, ...]
     versions: tuple[tuple[str, str], ...]
+    tee: bool
 
 
 class EspIdfCmakeHarness:
     """Materialize scratch inputs and render whole programs from plain data."""
 
-    def __init__(self, source, components, kconfig_roots, cmake_inputs, backend, kconfig_root_roles=None):
+    def __init__(self, source, components, kconfig_roots, cmake_inputs, backend, kconfig_root_roles=None, tee=False):
         self.source, self.components = source, components
         self.kconfig_roots, self.cmake_inputs = kconfig_roots, cmake_inputs
         self.kconfig_root_roles = kconfig_root_roles or ["component" if path.name == "Kconfig" else "project" for path in kconfig_roots]
@@ -78,6 +79,7 @@ class EspIdfCmakeHarness:
             tuple(components),
             tuple(manifests),
             tuple(versions),
+            tee,
         )
         self._values = asdict(context)
         self._templates = EspIdfTemplates()

@@ -1,6 +1,7 @@
 """Production candidate enumeration and offline upstream-solver regressions."""
 
 import os
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -56,6 +57,27 @@ class EspIdfComponentCatalogTest(unittest.TestCase):
         catalog = dict(candidates=self.candidates, provided=self.overlays, bindings=self.bindings)
         with patch('idf_component_tools.sources.web_service.WebServiceSource.versions', side_effect=AssertionError('network')):
             return esp_idf_catalog_solve(self.sdk, roots, imports or {}, [catalog], values or {}, '6.1.0')
+
+    def test_native_requirement_names_use_sdk_namespace_resolution_and_local_precedence(self):
+        from esp_idf.private.importer.build_system import esp_idf_manifest_requirements
+
+        build = self.root / "build"
+        (build / "config").mkdir(parents=True)
+        (build / "config/sdkconfig.json").write_text("{}")
+        native = build / "native.json"
+        native.write_text(json.dumps({"attestation": {"PRIV_REQUIRES": ["json_generator", "log"]}}))
+        components = ["attestation", str(self.root / "attestation"),
+                      "espressif__json_generator", str(self.root / "managed"), "log", str(self.sdk / "components/log")]
+        output = build / "requirements.cmake"
+        with patch("idf_component_tools.sources.web_service.WebServiceSource.versions", side_effect=AssertionError("network")):
+            esp_idf_manifest_requirements(output, components, native=native)
+            text = output.read_text()
+            self.assertIn('"attestation" PRIV_REQUIRES ""', text)
+            self.assertIn('"attestation" PRIV_REQUIRES "espressif__json_generator" APPEND', text)
+            self.assertNotIn('PRIV_REQUIRES "json_generator" APPEND', text)
+            # A concrete local component retains native SDK precedence.
+            esp_idf_manifest_requirements(output, components + ["json_generator", str(self.root / "local")], native=native)
+            self.assertIn('"attestation" PRIV_REQUIRES "json_generator" APPEND', output.read_text())
 
     def test_manual_import_identity_uses_its_declared_cmake_name(self):
         key = self.candidate('vendor/library', '1.0.0')

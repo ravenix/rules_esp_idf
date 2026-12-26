@@ -73,3 +73,7 @@ Additional independent feature examples:
 
 The independent [signed artifact example](security/signed_artifacts/README.md)
 publishes verified executable/data signatures and checked package trust.
+
+The independent [TEE image](security/tee/tee_basic/README.md) and
+[signed TEE OTA](security/tee/tee_secure_ota/README.md) examples use explicit
+forward table/interface Files and independent application/secure configurations.

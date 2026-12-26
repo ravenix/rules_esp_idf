@@ -1921,3 +1921,59 @@ The offline command uses SDK espsecure with the selected eFuse encoding, checks
 ciphertext padding against placement limits and leaves explicitly plain regions
 unchanged. Its output manifest identifies ciphertext; it contains no key hash,
 key path or device identity. Key-manager provisioning has no offline adapter.
+
+## Independent ESP-TEE
+
+A supporting SDK exports `@sdk//:tee`. Declare the application's config with
+`tee_mode = "application"`. Declare the secure image's own config using
+`project = "@sdk//:tee"`, `build_system = "v1"`, `tee_mode = "secure"` and an
+explicit `tee_partition_table` File. A public filegroup on the app config's
+`esp_idf_partition_table` output group supplies that File without compiling the
+app. Each config selects its own defaults, explicit `tee_deps` native/catalog
+requirements and optional `tee_services` component imports plus
+`tee_service_yaml` Files. App and TEE receive the same declared
+service interface inputs, with independent native generated snapshots.
+
+The forward table File connects application and secure configuration without an
+application-compilation prerequisite. Their compilation branches meet later at
+checked placement and packaging; arrows carry File dependencies between the
+independent owners.
+
+```mermaid
+flowchart TD
+  Y["Shared declared YAML/public headers"] --> A["App config with own defaults"]
+  Y --> C["TEE config with own defaults and services"]
+  A --> T["Native partition table File"]
+  T --> C
+  A --> AI["Application image pipeline"]
+  C --> TI["TEE image pipeline"]
+  B["Independent bootloader config/image"] --> P["Typed compatible placements and explicit package"]
+  AI --> P
+  TI --> P
+```
+
+For a local service whose CMake branch exposes only headers to the application,
+declare separate `esp_idf_import_component` targets for its application interface
+and secure implementation. They use the same `component_name` and CMake entry;
+only the secure import needs the implementation source Files. Pass the respective
+target in each config's `tee_services`. Keep shared headers/YAML in both declared
+inventories. An implementation File explicitly declared in an application's
+exported include scope remains a possible textual input of conservative compiler
+and linker fallbacks; it cannot safely be discarded by filename extension.
+Export a public header directory such as the SDK example's `include/`, keeping
+implementation directories outside that interface in both configurations.
+
+Build the secure image with `esp_idf_image`; place it with
+`esp_idf_partition(image = ":tee_image", layout = ":app_image", partition = "tee_0")`.
+Use the actual CSV partition name: the single-app SDK table names its TEE slot
+`tee`; the OTA table uses `tee_0`/`tee_1`. TEE slots require a typed native TEE
+policy and the exact table used at Configure.
+Select `esp_idf_image(signing_keys = [...])` for Secure Boot/OTA policy, then
+request `esp_idf_binary` for a standalone OTA BIN or use an explicit checked partition. Native TEE
+initialization data remains a separate demanded producer. See the independent
+[tee_basic example](../../examples/esp-idf/security/tee/tee_basic/README.md).
+
+For SDKs whose TEE main declares managed dependencies, select that SDK manifest
+with the public component-manager extension in MODULE and pass the resulting
+`@tee_components//:components` in `tee_deps`. The SDK source facade does not
+acquire or infer these dependencies during Configure.

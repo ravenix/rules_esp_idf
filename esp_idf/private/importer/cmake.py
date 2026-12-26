@@ -606,10 +606,10 @@ def esp_idf_link_option_owners(build, profile, paths):
 
 
 def esp_idf_harness(
-    source, roots, components, kconfig_roots, cmake_inputs, backend=None, imported=False, kconfig_root_roles=None
+    source, roots, components, kconfig_roots, cmake_inputs, backend=None, imported=False, kconfig_root_roles=None, tee=False
 ):
     """Materialize declared metadata probes in a scratch-owned CMake project."""
-    return EspIdfCmakeHarness(source, components, kconfig_roots, cmake_inputs, backend, kconfig_root_roles).write(
+    return EspIdfCmakeHarness(source, components, kconfig_roots, cmake_inputs, backend, kconfig_root_roles, tee=tee).write(
         imported
     )
 

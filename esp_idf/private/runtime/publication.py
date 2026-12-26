@@ -49,6 +49,9 @@ def _esp_idf_layout_settings(config):
     layout_config = {key: config[key] for key in sorted(config)
                      if key.startswith(("PARTITION_TABLE_", "SECURE_BOOT", "BOOTLOADER_RECOVERY"))
                      and key != "SECURE_BOOT_SIGNING_KEY"}
+    if config.get("SECURE_ENABLE_TEE"):
+        layout_config.update({key: config[key] for key in sorted(config)
+                              if key.startswith(("SECURE_ENABLE_TEE", "SECURE_TEE_"))})
     if config.get("SECURE_FLASH_ENC_ENABLED"):
         layout_config.update({key: config[key] for key in sorted(config)
                               if key.startswith(("SECURE_FLASH_", "SOC_FLASH_ENCRYPTION_"))})
@@ -145,6 +148,12 @@ def _esp_idf_resolved_table(spec, model, settings, layout_config):
             raise ValueError("Duplicate partition name: " + part.name)
         item = dict(offset=part.offset, size=part.size, type=part.type, subtype=part.subtype,
                     encrypted=bool(getattr(part, "encrypted", False)))
+        tee_subtypes = {value: name for name, value in module.get("SUBTYPES", {}).get(_ESP_IDF_PARTITION_TYPES["app"], {}).items() if name in ("tee_0", "tee_1")}
+        if part.type == _ESP_IDF_PARTITION_TYPES["app"] and part.subtype in tee_subtypes:
+            item.update(executable_kind="tee", tee_slot=tee_subtypes[part.subtype])
+        tee_ota = module.get("SUBTYPES", {}).get(_ESP_IDF_PARTITION_TYPES["data"], {}).get("tee_ota")
+        if part.type == _ESP_IDF_PARTITION_TYPES["data"] and tee_ota is not None and part.subtype == tee_ota:
+            item["data_kind"] = "tee_ota"
         partitions[part.name] = item
         # SDK system partitions use subtype 'primary' (zero). Older parsers
         # have no named system subtypes; schema 3 reserves that same zero ID.
@@ -175,6 +184,9 @@ def _esp_idf_resolved_table(spec, model, settings, layout_config):
         # Rationale: BUILD_SIGNED_BINARIES controls native convenience commands,
         # not permission to publish an unsigned table under that SDK policy.
         descriptor["table_signature_required"] = True
+    tee = model["profiles"]["build"].get("tee", {})
+    if tee.get("mode") == "application":
+        descriptor["tee_interface_sha256"] = tee["interface_sha256"]
     policy = _esp_idf_flash_encryption(model["profiles"]["build"]["config_values"], partitions, module)
     if policy:
         descriptor["flash_encryption"] = policy
@@ -213,6 +225,11 @@ def _esp_idf_compatibility_evidence(spec, table):
         raise ValueError("Image configuration and selected layout differ")
     if esp_idf_file_digest(spec["table_binary"]) != table["binary_sha256"]:
         raise ValueError("Partition-table binary differs from descriptor")
+    tee = profile.get("tee", {})
+    if tee.get("mode") == "secure" and (not tee.get("interface_sha256") or tee.get("interface_sha256") != table.get("tee_interface_sha256")):
+        raise ValueError("TEE and application secure-service interfaces differ")
+    if tee.get("mode") == "secure" and tee.get("partition_table_sha256") != table["binary_sha256"]:
+        raise ValueError("TEE image was configured with another partition table")
     native_digest = None
     if layouts:
         native_digest = esp_idf_file_digest(_esp_idf_native_layout(spec, layouts[0]))
@@ -284,8 +301,15 @@ def _esp_idf_validation(spec, table):
         if any(profile["config_values"][key] != value for key, value in table["settings"].items()):
             raise ValueError("Image and partition table have incompatible flash settings")
         policy = profile["size_policy"]
-        if policy["type"] == "app_partition":
-            if slot["type"] != _ESP_IDF_PARTITION_TYPES["app"]:
+        if policy["type"] == "tee_partition":
+            if slot["type"] != _ESP_IDF_PARTITION_TYPES["app"] or slot.get("executable_kind") != "tee" or profile.get("tee", {}).get("mode") != "secure":
+                raise ValueError("TEE executable requires a typed TEE application partition")
+            native = [part for part in table["partitions"].values() if part.get("executable_kind") == "tee" and part.get("tee_slot") == policy["subtype"]]
+            if len(native) != 1:
+                raise ValueError("TEE native size policy requires one SDK-selected reference partition")
+            limit = min(limit, native[0]["size"])
+        elif policy["type"] == "app_partition":
+            if slot["type"] != _ESP_IDF_PARTITION_TYPES["app"] or slot.get("executable_kind") == "tee":
                 raise ValueError("Application image requires an application partition")
         elif policy["type"] == "flash_region":
             if slot["type"] != _ESP_IDF_PARTITION_TYPES["bootloader"] or slot["subtype"] != 0 or policy["offset"] != slot["offset"]:
@@ -311,7 +335,7 @@ def _esp_idf_validation(spec, table):
     if not size or size > limit:
         raise ValueError(f"Image has {size} bytes; its partition allows 1..{limit}")
     required = profile is not None and (
-        (policy["type"] == "app_partition" and profile["config_values"].get("SECURE_SIGNED_APPS"))
+        (policy["type"] in ("app_partition", "tee_partition") and profile["config_values"].get("SECURE_SIGNED_APPS"))
         or (policy["type"] == "flash_region" and (profile["config_values"].get("SECURE_BOOT_V2_ENABLED") or profile["config_values"].get("SECURE_BOOTLOADER_REFLASHABLE"))))
     if required and not security:
         raise ValueError("Selected SDK policy requires a verified signed image before publication")
@@ -402,7 +426,7 @@ def _esp_idf_native_artifacts(directory, table):
         if not binary.is_file():
             raise ValueError("Missing or invalid native publication binary: " + relative)
         size = binary.stat().st_size
-        if size <= 0 or size > slot["size"] or (validation["size"] == "exact" and size != slot["size"]):
+        if size <= 0 or size > slot["size"] or ((validation["size"] == "exact" or slot.get("data_kind") == "tee_ota") and size != slot["size"]):
             raise ValueError("Native output size violates its partition contract")
         evidence = dict(offset=slot["offset"], limit=slot["size"], size=size,
             filename="native/" + relative, target=artifact["name"], binary_sha256=esp_idf_file_digest(binary))

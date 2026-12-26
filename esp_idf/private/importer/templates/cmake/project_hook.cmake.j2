@@ -3,5 +3,10 @@ include_guard(GLOBAL)
 cmake_minimum_required(VERSION 3.22)
 include({{ capture | cmake_quote }})
 {{ lifecycle.preamble(imported=true) -}}
+{% if tee | default(false) %}
+if(DEFINED ESP_IDF_TEE_BINDING)
+  include("${ESP_IDF_TEE_BINDING}")
+endif()
+{% endif %}
 {{ lifecycle.manifest_include() -}}
 cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL include {{ metadata | cmake_quote }})

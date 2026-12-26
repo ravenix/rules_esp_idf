@@ -302,6 +302,11 @@ class EspIdfConfigureSession:
             project_scope=self.spec["project_scope"],
             project_directory=self.spec["project_directory"],
         )
+        if self.spec.get("tee"):
+            config["tee"] = dict(self.spec["tee"])
+            config["tee"]["service_yaml"] = [str(Path(path).absolute()) for path in config["tee"]["service_yaml"]]
+            if config["tee"].get("partition_table"):
+                config["tee"]["partition_table"] = str(Path(config["tee"]["partition_table"]).absolute())
         if self.spec.get("signing"):
             config["signing"] = dict(self.spec["signing"])
             if config["signing"].get("public_key"):
@@ -497,6 +502,12 @@ class EspIdfConfigureSession:
             self.diagnostics.call("materialize_kconfig", tools._esp_idf_config, request)
 
     def support(self, args, model):
+        for logical, content in self.profile.get("configure_files", {}).items():
+            if not logical.startswith("$GEN/") or ".." in Path(logical).parts:
+                raise ValueError("Invalid configured TEE interface path")
+            target = self.output / logical.removeprefix("$GEN/")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content)
         for path, content in self.profile.get("specs", {}).items():
             target = self.output / path
             target.parent.mkdir(parents=True, exist_ok=True)

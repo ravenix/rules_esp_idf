@@ -1274,3 +1274,95 @@ The selected SDK's virtual ESP32 eFuse model accepts fresh bootstrap and rejects
 update on that fresh state; enabled/protected/occupied-field cases are modeled
 without burning eFuses. These checks do not qualify physical first boot, ROM
 acceptance, device-secret provisioning, serial writes or on-device OTA behavior.
+
+Independent TEE validation is exposed by
+`//tests/integration:esp_idf_tee_test` and `esp_idf_signed_tee_test`. Their declared
+SDK 6.1 / ESP32-C5 / v1 cases build separate application, TEE and bootloader
+images, change application/service implementations and shared service YAML, restore inputs
+and perform clean disk replay. The signed case also rotates the temporary key
+and directly verifies each published executable with the selected SDK.
+
+The service fixture declares an application-facing CMake/YAML import separately
+from the secure implementation import. Implementation Files shared into an
+application include scope remain valid inputs of conservative compiler/linker
+fallbacks. The fixture keeps those existing completeness rules and instead
+selects each configuration's actual service inventory.
+Its public include directory follows the original SDK example and contains no
+implementation bodies. Unique body comments and interface names make
+mutation inputs fresh in a warm shared cache; baseline and restored bytes stay
+identical. Per-stage Bazel profiles are retained in the test outputs for diagnosis.
+
+Large SDK and standalone-example fixtures honor `TEST_TMPDIR`; select a temporary
+filesystem with room for their complete File-bound plans using
+`--test_tmpdir=/path/to/temporary/storage` and run them with
+`--local_test_jobs=1`. This changes test storage/scheduling, not productive input
+bindings or cache policy. Private test keys remain confined to temporary consumers.
+
+The optional real GCC launch test was executed with an explicitly selected
+`/usr/bin/gcc`. Both JSON and response protocols resolved an SDK header macro
+outside all include directories and produced identical object bytes. A scalar
+macro naming that same file retained its original value. Unit cases also verify
+exact transitive File bindings, definition/undefinition ordering and isolation
+between search contexts. This host compiler check is separate from the SDK matrix.
+
+The optional real GCC/archiver test also executed native member aliases, including
+two distinct objects with the same native basename. JSON and response archive
+outputs were identical. A GNU linker script using `*libmain.a:unit.c*` selected
+their code into its requested section, confirming the foreign member identity
+contract independently of the SDK examples. Module object paths stayed unchanged.
+
+The standalone `security/tee/tee_basic` example passed from the generated archive
+on Linux x86_64 / Bazel 9.3.1 / SDK 6.1 / ESP32-C5 / CMake v1. Its first build
+executed 1,104 sandboxed processes, with one disk-cache hit and 71 internal actions;
+this is an implementation-validation run, not an empty-cache benchmark. App,
+TEE, bootloader and partition table were published and checked. Its unchanged
+build ran only one internal action, no productive ESP-IDF processes, and retained
+all four public BIN hashes.
+
+The standalone `security/signed_artifacts` and `security/tee/tee_secure_ota`
+examples passed from the generated archive using integrated image/data signing
+on Linux x86_64 / Bazel 9.3.1 / SDK 6.1 / ESP32-C5 / CMake v1. The selected SDK
+directly verified app/bootloader/data and app/TEE/bootloader signatures respectively.
+
+| Archive consumer | First build | Unchanged build |
+|---|---|---|
+| `signed_artifacts` | 1,068 sandboxed processes, 77 internal actions | One internal action, no productive ESP-IDF processes; all five public BIN hashes retained |
+| `tee_secure_ota` | Two disk-cache hits, 1,455 sandboxed processes, 92 internal actions | One internal action, no productive ESP-IDF processes; all six public BIN hashes retained |
+
+These are shared-cache implementation-validation runs, not empty-cache benchmarks.
+Published bytes include native app-OTA and TEE-OTA initialization data as applicable.
+Typed TEE placement and the native reference-slot size bound were checked. No
+operator, OTA deployment, physical device or hardware acceptance is established.
+
+Run the selected native feature fixtures with
+`bazel test //tests/integration:esp_idf_feature_tests --local_test_jobs=1`, choosing
+adequate temporary storage as above. The four filesystem/signing/TEE standalone
+publication examples are also included in `//tests/integration:esp_idf_examples_test`.
+These are separate from physical-device boot, flash/eFuse provisioning and OTA
+deployment. The recorded native results identify their actual SDK/chip/backend;
+representative adapter checks do not define a chip support whitelist. Remote
+execution and on-device TEE acceptance remain separate validation boundaries.
+
+Both independent TEE fixtures completed successfully on Linux x86_64 / Bazel
+9.3.1 / SDK 6.1 / ESP32-C5 / CMake v1. The raw first build used 901 disk-cache
+hits, 224 sandboxed processes and 82 internal actions; the signed first build
+used 1,088 hits, 54 sandboxed processes and 102 internal actions. These reused
+shared caches. Each implementation-body edit compiled exactly its one service
+or application unit, preserved the other two executable hashes, and reached only
+the owning image/publication consumers. Its native import repeated one Configure
+and SDK source index, preserving the existing conservative declaration boundary.
+Private-key rotation in the signed case ran exactly three Sign, three
+VerifySignature, three Partition and one Package action, without
+Configure/compile/archive/link/conversion.
+
+The shared interface edit changed its SDK custom-service ID and function name,
+matching implementation and public header in both configurations. Under existing
+conservative native include bindings it executed 816/raw and 821/signed compiler
+actions. Only two archives, two links and one conversion executed in each case;
+the signed case signed/verified only the changed TEE image. The bootloader hash
+stayed unchanged. Interface edits follow these broader conservative scopes; the
+one-unit budget applies to implementation bodies. All unchanged builds and input
+returns executed no productive processes and restored baseline hashes. Clean
+replay likewise ran no productive processes, with 1,125/raw and 1,142/signed
+disk-cache hits. The SDK directly verified all three signed executables after
+every signed-case phase.

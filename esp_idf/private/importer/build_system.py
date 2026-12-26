@@ -128,9 +128,10 @@ def _esp_idf_artifact_metadata_command(build, edge, words, elf, binary, director
 class EspIdfArtifactRecipes:
     """Recognize selected SDK producers and reject every unmodeled side command."""
 
-    def __init__(self, build, snapshot, cmake_target, ram_application, signing_version=None, signing_keys=(), manual_digest_key=None):
+    def __init__(self, build, snapshot, cmake_target, ram_application, signing_version=None, signing_keys=(), tee_partition_table=None, manual_digest_key=None):
         self.build, self.snapshot, self.cmake_target = build, snapshot, cmake_target
         self.ram_application = ram_application
+        self.tee_partition_table = Path(tee_partition_table).resolve() if tee_partition_table else None
         self.signing_version = signing_version
         self.signing_keys = {Path(path).resolve() for path in signing_keys}
         self.manual_digest_key = Path(manual_digest_key).resolve() if manual_digest_key else None
@@ -334,6 +335,12 @@ class EspIdfArtifactRecipes:
                 policy = dict(
                     type="flash_region", offset=offset, limit=boundary - offset
                 )
+            elif args[2:7] == ["partition", "--type", "app", "--subtype", "tee_0"] and len(args) == 9:
+                table = Path(args[-2])
+                table = (table if table.is_absolute() else directory / table).resolve()
+                if table != self.tee_partition_table:
+                    raise ValueError("Native TEE size check differs from its declared partition table")
+                policy = dict(type="tee_partition", subtype="tee_0")
             elif args[2:5] == ["partition", "--type", "app"] and len(args) == 7:
                 policy = dict(type="app_partition")
             else:
@@ -393,10 +400,10 @@ class EspIdfArtifactRecipes:
         return image, self.policies[0]
 
 
-def esp_idf_artifact_recipes(build, snapshot, cmake_target="", *, ram_application=False, signing_version=None, signing_keys=(), manual_digest_key=None):
+def esp_idf_artifact_recipes(build, snapshot, cmake_target="", *, ram_application=False, signing_version=None, signing_keys=(), tee_partition_table=None, manual_digest_key=None):
     """Import selected SDK producers using the resolved SDK configuration."""
     return EspIdfArtifactRecipes(
-        build, snapshot, cmake_target, ram_application, signing_version, signing_keys, manual_digest_key
+        build, snapshot, cmake_target, ram_application, signing_version, signing_keys, tee_partition_table, manual_digest_key
     ).import_artifacts()
 
 
@@ -440,11 +447,12 @@ def esp_idf_build_system(sdk, requested=""):
 class EspIdfManifestRequirements:
     """Interpret local SDK manifests and render their complete CMake projection."""
 
-    def __init__(self, output, components, selected=None):
+    def __init__(self, output, components, selected=None, native=None):
         self.output = Path(output)
         self.names = tuple(components[::2])
         self.components = tuple(zip(components[::2], components[1::2]))
         self.selected = selected
+        self.native = json.loads(Path(native).read_text()) if native else None
 
     @staticmethod
     def _properties(name, manifest, bindings):
@@ -471,7 +479,7 @@ class EspIdfManifestRequirements:
         from idf_component_tools.manager import ManifestManager
 
         requirements = OrderedDict(
-            (ComponentName("idf", name), {}) for name in self.names
+            (ComponentName("idf", name), dict(self.native.get(name, {})) if self.native is not None else {}) for name in self.names
         )
         versions, manifests = [], 0
         for name, directory in self.components:
@@ -487,7 +495,7 @@ class EspIdfManifestRequirements:
             destination = requirements[ComponentName("idf", name)]
             for prop, values in self._properties(name, manifest, bindings).items():
                 if name in bindings:
-                    destination[prop] = values
+                    destination[prop] = destination.get(prop, []) + values if self.native is not None else values
                 else:
                     destination.setdefault(prop, []).extend(values)
         return versions, requirements, manifests
@@ -523,6 +531,7 @@ class EspIdfManifestRequirements:
                 "cmake/component_requirements.cmake.j2",
                 versions=versions,
                 properties=properties,
+                resets=[(name, prop) for name, entries in (self.native or {}).items() for prop in entries],
             )
         )
         (self.output.parent / "bazel-manifest-context.json").write_text(
@@ -537,21 +546,23 @@ class EspIdfManifestRequirements:
         )
 
 
-def esp_idf_manifest_requirements(output, components, manifest_components=None):
+def esp_idf_manifest_requirements(output, components, manifest_components=None, native=None):
     """Interpret declared local manifests with upstream APIs, without resolving or fetching."""
-    EspIdfManifestRequirements(output, components, manifest_components).write()
+    EspIdfManifestRequirements(output, components, manifest_components, native).write()
 
 
 if __name__ == "__main__":
-    selected = None
+    selected, native = None, None
     arguments = sys.argv[3:]
+    if len(sys.argv) >= 4 and sys.argv[1] == "--manifests-native":
+        native, arguments = sys.argv[3], sys.argv[4:]
     if len(sys.argv) >= 4 and sys.argv[1] == "--manifests-selected":
         selected, arguments = sys.argv[3].split(";"), sys.argv[4:]
     if (
         len(sys.argv) < 3
-        or sys.argv[1] not in ("--manifests", "--manifests-selected")
-        or (sys.argv[1] == "--manifests-selected" and len(sys.argv) < 4)
+        or sys.argv[1] not in ("--manifests", "--manifests-selected", "--manifests-native")
+        or (sys.argv[1] in ("--manifests-selected", "--manifests-native") and len(sys.argv) < 4)
         or len(arguments) % 2
     ):
         raise SystemExit("Expected --manifests OUTPUT [NAME DIRECTORY ...]")
-    esp_idf_manifest_requirements(sys.argv[2], arguments, selected)
+    esp_idf_manifest_requirements(sys.argv[2], arguments, selected, native)
