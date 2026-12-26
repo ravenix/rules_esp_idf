@@ -39,6 +39,23 @@ class EspIdfManagedInputsTest(unittest.TestCase):
             (second / 'backend.py').write_text('version = 2\n')
             self.assertNotEqual(before, esp_idf_tree_fingerprint(second, True))
 
+    def test_transient_bytecode_links_do_not_change_live_runtime_fingerprints(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root, cache = Path(temporary) / 'runtime', Path(temporary) / 'bytecode'
+            root.mkdir()
+            (root / 'module.py').write_text('version = 1\n')
+            before = {complete: esp_idf_tree_fingerprint(root, complete) for complete in (False, True)}
+            cache.mkdir()
+            try:
+                (root / '__pycache__').symlink_to(cache, target_is_directory=True)
+            except OSError:
+                self.skipTest('Creating directory symlinks is unavailable')
+            for complete, expected in before.items():
+                self.assertEqual(expected, esp_idf_tree_fingerprint(root, complete))
+            cache.rmdir()
+            for complete, expected in before.items():
+                self.assertEqual(expected, esp_idf_tree_fingerprint(root, complete))
+
     def test_linked_runtime_directories_and_cycles_are_not_silently_ignored(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, linked = Path(temporary) / 'runtime', Path(temporary) / 'linked'

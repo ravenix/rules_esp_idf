@@ -613,3 +613,9 @@ remote transport or execution on another worker. Release selection, source
 integrity, analysis, native execution, byte reproducibility and hardware acceptance
 remain separate evidence levels. [Testing](../testing.md) records their commands
 and explicit matrix limits.
+
+Runtime tree fingerprints exclude transient Python `__pycache__` entries in both
+live-directory and dangling-directory-link form. The latter can remain after a
+rules_python temporary bytecode cache is removed. This exclusion preserves the
+same inventory identity across cache lifetimes; ordinary runtime file contents,
+executable bits, linked source directories and cycle errors remain bound.

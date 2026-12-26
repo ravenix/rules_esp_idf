@@ -28,6 +28,10 @@ def esp_idf_tree_fingerprint(root, all_files):
             raise ValueError("Cyclic managed input directory: " + str(current))
         ancestors[current] = chain + (resolved,)
         dirs[:] = sorted(name for name in dirs if name not in (".git", "__pycache__"))
+        # rules_python may link this cache to a temporary output tree. Once that
+        # tree disappears, os.walk classifies the dangling directory link as a
+        # file. It remains transient bytecode, excluded exactly like a live cache.
+        files = sorted(name for name in files if name != "__pycache__")
         relative = Path(directory).relative_to(root).as_posix()
         digest.update(
             json.dumps([relative, dirs, sorted(files)], separators=(",", ":")).encode()
