@@ -5,6 +5,52 @@ load("@rules_python//python:defs.bzl", "py_test")
 
 package(default_visibility = ["//tests:__subpackages__"])
 
+cc_test(
+    name = "esp_idf_framework_free_test",
+    size = "small",
+    srcs = ["framework_free.cpp"],
+    deps = [":upstream_testable"],
+)
+
+cc_library(
+    name = "upstream_testable",
+    srcs = ["@esp_idf_sources//:examples/system/unit_test/components/testable/mean.c"],
+    hdrs = ["@esp_idf_sources//:examples/system/unit_test/components/testable/include/testable.h"],
+    strip_include_prefix = "/examples/system/unit_test/components/testable/include",
+)
+
+cc_test(
+    name = "esp_idf_upstream_unity_test",
+    size = "small",
+    srcs = ["@esp_idf_sources//:examples/system/unit_test/components/testable/test/test_mean.c"],
+    args = ["--unity-exclude-tag=fails"],
+    deps = [
+        ":unity_main",
+        ":upstream_testable",
+    ],
+)
+
+cc_binary(
+    name = "upstream_result_fixture",
+    testonly = True,
+    srcs = ["@esp_idf_sources//:examples/system/unit_test/components/testable/test/test_mean.c"],
+    deps = [
+        ":unity_main",
+        ":upstream_testable",
+    ],
+)
+
+py_test(
+    name = "esp_idf_upstream_result_test",
+    size = "small",
+    srcs = ["upstream_result_test.py"],
+    args = ["$(rootpath :upstream_result_fixture)"],
+    data = [":upstream_result_fixture"],
+    legacy_create_init = False,
+    main = "upstream_result_test.py",
+    python_version = "3.12",
+)
+
 alias(
     name = "unity_core",
     actual = "@esp_idf//testing:unity",
@@ -86,11 +132,13 @@ filegroup(
     srcs = [
         "BUILD.bazel",
         "core_test.c",
+        "framework_free.cpp",
         "many_failures.c",
         "registered_cpp.cpp",
         "registered_test.c",
         "runner_cases.c",
         "runner_test.py",
+        "upstream_result_test.py",
     ],
     visibility = ["//visibility:public"],
 )

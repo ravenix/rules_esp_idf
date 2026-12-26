@@ -54,6 +54,38 @@ passed with ESP-IDF 6.1 on 2026-12-26. The [consumer contract](../reference/buil
 defines optional main, selection, reports and limits. Source lookup creates no
 SDK Python/runtime edge, and the original source extraction is reused.
 
+## Original SDK Example
+
+`bazel test //tests/host_testing:esp_idf_upstream_unity_test //tests/host_testing:esp_idf_upstream_result_test`
+executes the original SDK mean implementation, header and TEST_CASE source.
+The positive target explicitly excludes `[fails]` and verifies two passing cases;
+the result regression checks the unfiltered three-case run has one assertion
+failure, nonzero status and no skipped cases. Source/header paths are public SDK
+File labels, with ordinary cc_library strip_include_prefix projection.
+
+Executed on 2026-12-26: both targets passed with ESP-IDF 6.1. The standalone
+[system/unit_test consumer](../../examples/esp-idf/system/unit_test/README.md)
+also passed its positive `bazel test //:unit_test` with ESP-IDF 6.1.1. Both used
+Linux x86_64, GCC and Bazel 9.3.1. The original source files are unmodified;
+the standalone example has no chip or firmware configuration.
+
+## Independent Framework And Firmware Composition
+
+`bazel test //tests/host_testing:esp_idf_framework_free_test` executes a C++
+consumer with its own main and assertions against the same original mean
+library, without Unity. A preprocessor guard rejects leaked Unity settings.
+The isolated `//tests/integration:esp_idf_host_testing_native_test` additionally
+checks the unfiltered action graph for Unity inputs and builds a native image
+from the shared portable sources. Only private fixture copies are editable;
+their initial hashes are recorded against the explicitly selected SDK Files.
+
+Executed on 2026-12-26: host C++ and two positive SDK Unity cases passed in an
+independent ESP-IDF 6.1.1 consumer. Its firmware built for ESP32-C3, CMake v1,
+Linux x86_64, SDK GCC 15.2.0 and Bazel 9.3.1; the ELF retains testable_mean.
+The framework-free graph contains no Unity implementation inputs or defines.
+Host sources and ESP sources are compiled separately. This representative target
+is validation coverage, not a chip support whitelist or hardware acceptance.
+
 ## Related Contracts
 
 - [Component and ordinary C/C++ boundaries](../reference/build/components.md)

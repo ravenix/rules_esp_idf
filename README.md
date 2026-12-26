@@ -187,8 +187,9 @@ so they cannot create Bazel selects/toolchain transitions after analysis.
 Portable SDK Unity cases run through native Bazel `cc_test` with the selected
 SDK's optional [Unity host libraries](docs/reference/build/host-tests.md).
 The core and main are separate; other C/C++ frameworks remain consumer-owned.
-Host sources compile independently of ESP firmware and retain explicit
-configuration/action input boundaries.
+The [standalone host example](examples/esp-idf/system/unit_test/README.md) executes
+original SDK cases without flashing, QEMU or CMock. Host sources compile
+independently of ESP firmware and preserve its configuration/action cache boundary.
 
 ## Documentation And Development
 

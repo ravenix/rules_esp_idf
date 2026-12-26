@@ -1,12 +1,13 @@
 # Migrate original ESP-IDF applications to native Bazel
 
-Each directory below is a standalone project with its own `MODULE.bazel`, BUILD,
-Bazel settings and SDK-owned runtime initialization. Choose a topic, enter that directory, and
-build its `//:package`. Its README walks from the original project/component
-CMake files to the native declarations and explains the important choices.
+Each directory below is a standalone project with its own `MODULE.bazel`, BUILD
+and Bazel settings. Firmware migrations use SDK-owned runtime initialization and
+build `//:package`; the Unity host example runs `bazel test //:unit_test`. Each
+README explains the original SDK sources and the corresponding declarations.
 
 | Project | Learn how to migrate |
 |---|---|
+| [system/unit_test](system/unit_test/README.md) | Original SDK Unity cases as host cc_test, without a firmware chip or package |
 | [get-started/hello_world](get-started/hello_world/README.md) | One source and implicit `main` requirements made explicit |
 | [storage/nvs/nvs_rw_value](storage/nvs/nvs_rw_value/README.md) | A local SDK requirement and the corresponding NVS data partition |
 | [cxx/exceptions](cxx/exceptions/README.md) | C++ sources with their original exception-runtime configuration |

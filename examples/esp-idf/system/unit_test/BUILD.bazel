@@ -1,0 +1,45 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+cc_library(
+    name = "testable",
+    srcs = ["@esp_idf_example_sources//:examples/system/unit_test/components/testable/mean.c"],
+    hdrs = ["@esp_idf_example_sources//:examples/system/unit_test/components/testable/include/testable.h"],
+    strip_include_prefix = "/examples/system/unit_test/components/testable/include",
+)
+
+cc_test(
+    name = "unit_test",
+    size = "small",
+    srcs = ["@esp_idf_example_sources//:examples/system/unit_test/components/testable/test/test_mean.c"],
+    args = ["--unity-exclude-tag=fails"],
+    deps = [
+        ":testable",
+        "@example_sdk//testing:unity_main",
+    ],
+)
+
+# Explicit negative demonstration; excluded from wildcard test selection.
+cc_test(
+    name = "intentional_failure",
+    size = "small",
+    srcs = ["@esp_idf_example_sources//:examples/system/unit_test/components/testable/test/test_mean.c"],
+    args = ["--unity-tag=fails"],
+    tags = ["manual"],
+    deps = [
+        ":testable",
+        "@example_sdk//testing:unity_main",
+    ],
+)
+
+filegroup(
+    name = "esp_idf_sources",
+    srcs = [
+        ".bazelrc",
+        ".bazelversion",
+        "BUILD.bazel",
+        "MODULE.bazel",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)

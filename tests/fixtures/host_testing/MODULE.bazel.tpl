@@ -1,0 +1,7 @@
+module(name = "host_testing_consumer")
+bazel_dep(name = "rules_esp_idf", version = "0.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.18")
+local_path_override(module_name = "rules_esp_idf", path = "RULES_ROOT")
+idf = use_extension("@rules_esp_idf//esp_idf:extensions.bzl", "esp_idf")
+idf.sdk(name = "sdk", version = "SDK_VERSION")
+use_repo(idf, "sdk", "sdk_sources")

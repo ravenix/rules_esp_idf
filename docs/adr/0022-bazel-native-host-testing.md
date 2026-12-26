@@ -75,8 +75,8 @@ counterprobes. They do not establish a scheduler, emulator or general SDK compat
 
 CMock is an optional consumer-owned external generator. It is neither necessary
 for Unity nor integrated, installed or qualified by this module. GoogleTest/gMock
-and other frameworks likewise remain ordinary consumer choices. The core library permits a consumer-owned main without adding a framework
-dependency to the module. QEMU remains not yet supported; hardware execution and
+and other frameworks likewise remain ordinary consumer choices. The independent C++/own-main regression proves that Unity is optional
+without adding a framework dependency to the module. QEMU remains not yet supported; hardware execution and
 pytest-embedded/device orchestration have separate unsupported boundaries.
 
 ## Cache And Phase Boundaries

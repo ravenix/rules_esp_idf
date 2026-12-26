@@ -23,6 +23,7 @@ filegroup(
         "//examples/esp-idf/storage/filesystem_images:esp_idf_sources",
         "//examples/esp-idf/storage/nvs/nvs_rw_value:esp_idf_sources",
         "//examples/esp-idf/system/ota/native_ota_example:esp_idf_sources",
+        "//examples/esp-idf/system/unit_test:esp_idf_sources",
         "//examples/esp-idf/wifi/getting_started/station:esp_idf_sources",
         "//examples/minimal:esp_idf_sources",
     ],
