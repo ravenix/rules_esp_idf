@@ -26,10 +26,31 @@ repository/archive tests and generated API/release outputs. It uploads the API
 and tar archive, extracts that archive into a new tree and runs the small suites
 and API generation there. This checks independence from the original checkout.
 
+`//tests/distribution:esp_idf_host_archive_test` executes
+`//tests/host_testing:esp_idf_host_tests` from an independently extracted release
+archive with explicit development SDK selections 6.1 and 6.1.1. It checks every
+suite target's JUnit, including two unmodified SDK Unity cases and three positive
+FreeRTOS example entry-path cases without skipped results. The archive owns all
+adapter, fixture and fake sources; SDK Files come from its normal public source
+selection. Mutation of the development selection affects only that private tree,
+never a consumer checkout or SDK extraction. Reports identify each SDK result.
+This is host execution and does not qualify a scheduler, device or whole SDK
+Linux application. The regular CI job runs this check on both declared Bazel
+versions and includes the host suite in the root and extracted small checks.
+[Host evidence](host-unit-tests.md) records actual completed executions separately
+from these workflow declarations.
+
+Executed on 2026-12-26: the archive host test passed under Bazel 9.3.1 on
+Linux x86_64 with SDK 6.1 and 6.1.1, executing all eight suite targets afresh for
+each selection (`--nocache_test_results`). Separately, all eight targets passed
+with SDK 6.1 / Bazel 9.0.2 from the module checkout. This does not claim that
+the entire declared CI matrix, other operating systems or hardware were executed.
+
 The manual `workflow_dispatch` SDK job runs `//tests:esp_idf_sdk_tests`,
 `//tests/integration:esp_idf_build_systems_tests` and
 `//tests/integration:esp_idf_examples_test` with serialized local test jobs.
-The complete SDK source archive suite is a separate explicit invocation.
+The SDK suite includes the isolated host/firmware cache probe. The complete SDK
+source archive suite is a separate explicit invocation.
 A declared matrix case or workflow definition is not proof of a successful run.
 Publishing a release/registry entry and flashing a device are separate tasks;
 the normal workflow does neither. Consumers own their application CI/deployment.

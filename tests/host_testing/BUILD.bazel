@@ -319,6 +319,20 @@ py_test(
     python_version = "3.12",
 )
 
+test_suite(
+    name = "esp_idf_host_tests",
+    tests = [
+        ":esp_idf_framework_free_test",
+        ":esp_idf_freertos_example_test",
+        ":esp_idf_freertos_result_test",
+        ":esp_idf_unity_core_test",
+        ":esp_idf_unity_registration_test",
+        ":esp_idf_unity_runner_test",
+        ":esp_idf_upstream_result_test",
+        ":esp_idf_upstream_unity_test",
+    ],
+)
+
 filegroup(
     name = "esp_idf_sources",
     srcs = [

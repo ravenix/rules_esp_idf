@@ -112,8 +112,8 @@ is validation coverage, not a chip support whitelist or hardware acceptance.
 ## Host And Firmware Cache Isolation
 
 `bazel test //tests/integration:esp_idf_host_testing_cache_test` runs the isolated
-native consumer and measures actual local process executions plus the complete
-raw firmware action/input graph. The fixture edits private copies only. Filter
+native consumer and measures actual local process executions plus the raw
+firmware action/input records reported by aquery. The fixture edits private copies only. Filter
 and tag selection remain test runtime inputs; adapter and fake sources belong
 only to host targets. A production cc_library dependency on the SDK Unity
 capability is rejected by Bazel's testonly boundary.
@@ -131,10 +131,39 @@ Bazel 9.3.1:
 
 Raw identity comparisons include arguments, environment, execution platform,
 outputs and complete declared input DAGs; no paths or flags are stripped for the
-comparison. This measures the new host boundary in one representative native
+comparison. These are all configured actions reported by aquery, whose records
+do not contain input file contents. Bazel 9.3.1 omits expanded compile/archive
+template children from aquery; the execution profiles separately establish their
+actual spawns. Equal graph records alone do not prove execution cache hits.
+This measures the new host boundary in one representative native
 consumer and complements the existing firmware cache regressions. It is not a
 claim about every host, SDK version or ESP chip. Reports, logs and execution
 profiles are emitted as test outputs, never committed.
+
+## SDK, Bazel And Standalone Qualification
+
+`bazel test //tests/host_testing:esp_idf_host_tests` selects all eight host targets.
+`bazel test //tests/distribution:esp_idf_host_archive_test` executes that same suite
+from the release archive with explicitly selected development SDK versions. It
+forces fresh test execution for each SDK even when source bytes, host compilation
+and test action identities are reusable. Every target must produce valid JUnit;
+the original SDK positive cases must execute with no skips. This qualification
+setting is local to the fixture and does not change consumer test caching.
+
+Executed on 2026-12-26, Linux x86_64 / GCC:
+
+| Source / SDK selection | Bazel | Result |
+| --- | --- | --- |
+| Module checkout / ESP-IDF 6.1 | 9.0.2 | All eight host targets passed |
+| Isolated release archive / ESP-IDF 6.1 | 9.3.1 | All eight targets executed and passed |
+| Isolated release archive / ESP-IDF 6.1.1 | 9.3.1 | All eight targets executed and passed |
+
+Both archive selections include the original two positive mean TEST_CASEs, the
+unfiltered deliberate SDK assertion failure, three FreeRTOS entry-path cases and
+three negative fake counterprobes. Other SDK releases, host compilers/platforms,
+full SDK Linux applications and individual consumer-owned frameworks need their
+own matching qualification. The [distribution contract](distribution.md)
+distinguishes the declared CI matrix from these completed checks.
 
 ## Related Contracts
 

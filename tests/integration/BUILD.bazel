@@ -486,6 +486,7 @@ test_suite(
     name = "esp_idf_sdk_tests",
     tags = ["manual"],
     tests = [
+        ":esp_idf_host_testing_cache_test",
         ":esp_idf_network_test",
         ":esp_idf_ram_tests",
     ] + [":esp_idf_" + probe + "_test" for probe in [

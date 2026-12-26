@@ -82,8 +82,9 @@ tests or successful compilation alone.
 
 CMock is an optional consumer-owned external generator. It is neither necessary
 for Unity nor integrated, installed or qualified by this module. GoogleTest/gMock
-and other frameworks likewise remain ordinary consumer choices. The independent C++/own-main regression proves that Unity is optional
-without adding a framework dependency to the module. QEMU remains not yet supported; hardware execution and
+and other frameworks likewise remain ordinary consumer choices. The independent
+C++/own-main regression proves that Unity is optional without adding a framework
+dependency to the module. QEMU remains not yet supported; hardware execution and
 pytest-embedded/device orchestration have separate unsupported boundaries.
 
 ## Cache And Phase Boundaries
@@ -105,10 +106,16 @@ outputs stay outside version control.
 
 ## Validation And Alternatives
 
-[Executed host validation](../testing/host-unit-tests.md) records selected-SDK
-assertions, C/C++ registration, setup/teardown, filters, failure status and JUnit
-checks. Native firmware/cache and standalone archive qualification require their
-own matching executed evidence; source registration alone establishes none of them.
+[Executed host validation](../testing/host-unit-tests.md) records the exact SDKs,
+Bazel versions, Linux host, original SDK cases, local fake limits and native ESP
+consumer. Cache probes compare raw firmware action records and full input DAGs
+and separately measure actual local spawns and cached test results. Unchanged
+repetition, runtime selection, fake edits, adapter edits and a shared-source edit
+exercise the different invalidation boundaries. Production dependency rejection
+checks testonly; it does not substitute for positive execution. Standalone archive
+validation executes the same suite from extracted sources with explicit SDK
+selections. Representative ESP validation does not establish a chip whitelist or
+require a test for every compatible chip.
 
 A new wrapper test rule would duplicate Bazel's native C/C++ execution interface
 and complicate framework choice. Integrating a full SDK Linux build would add a

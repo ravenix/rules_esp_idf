@@ -168,11 +168,13 @@ detected by the same checks used on the repository.
 
 ## Executed Documentation Checks
 
-Executed on 2026-12-26 with Bazel 9.3.1 / Linux x86_64: current API/URL/
-navigation/link contracts, all unit/analysis targets, API generation and
-the release-archive contract passed. The independent archive extraction
-passed the same small suites and API generation. The selected Mermaid
-parser accepted the existing diagrams and rejected its negative control.
+Executed on 2026-12-26 on Linux x86_64: all 80 unit/analysis/host targets
+passed with Bazel 9.0.2 and 9.3.1. The API/URL/navigation/link checks
+validate current documentation contracts. With Bazel 9.3.1, the selected
+Mermaid parser, generated API, source archive and independent extracted
+small-suite/API checks passed; standalone host archive qualification
+executed SDK 6.1 and 6.1.1 cases. These are host/static/distribution
+results, separate from the native feature evidence linked below.
 
 Documentation qualification runs the current-contract target, API generation and
 the release archive checks from the checkout and an independent extraction.

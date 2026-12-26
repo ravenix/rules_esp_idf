@@ -18,7 +18,7 @@ consumer workspace is specified.
 <a id="small-contract-suites"></a>
 
 - [Small contract suites](testing/contracts.md) gives the unit and Starlark-analysis
-  commands, their coverage and the documentation preservation/link checks.
+  commands, their coverage and the current documentation contract/link checks.
 
 <a id="first-build-and-manifest-contracts"></a>
 <a id="python-provisioning-checks"></a>

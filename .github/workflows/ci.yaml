@@ -31,9 +31,9 @@ jobs:
           go -C "$RUNNER_TEMP/buildtools" build -o "$RUNNER_TEMP/buildifier" ./buildifier
           "$RUNNER_TEMP/buildifier" -mode=check -lint=warn -r .
       - name: Unit and Starlark analysis tests
-        run: bazel test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests
+        run: bazel test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests //tests/host_testing:esp_idf_host_tests
       - name: Repository cache and release archive tests
-        run: bazel test //tests:esp_idf_repository_tests //tests/distribution:esp_idf_archive_test
+        run: bazel test //tests:esp_idf_repository_tests //tests/distribution:esp_idf_archive_test //tests/distribution:esp_idf_host_archive_test --local_test_jobs=1
       - name: Prepare documentation and release artifact
         run: bazel build //docs:esp_idf_api //tests/distribution:esp_idf_release
       - uses: actions/upload-artifact@v4
@@ -47,8 +47,15 @@ jobs:
       - name: Validate the extracted repository
         working-directory: ${{ runner.temp }}/rules_esp_idf
         run: |
-          bazel --output_base="$RUNNER_TEMP/extracted-output" test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests
+          bazel --output_base="$RUNNER_TEMP/extracted-output" test //tests:esp_idf_unit_tests //tests/analysis:esp_idf_analysis_tests //tests/host_testing:esp_idf_host_tests
           bazel --output_base="$RUNNER_TEMP/extracted-output" build //docs:esp_idf_api
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-${{ matrix.bazel }}
+          path: |
+            bazel-testlogs/**/test.log
+            bazel-testlogs/**/test.outputs/**
   sdk-tests:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -66,4 +73,4 @@ jobs:
           name: sdk-validation
           path: |
             bazel-testlogs/**/test.log
-            bazel-testlogs/**/test.outputs/outputs.zip
+            bazel-testlogs/**/test.outputs/**

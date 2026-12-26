@@ -31,6 +31,15 @@ signing and TEE consumers by their declared configuration and artifact contracts
 The [security reference](reference/build/security.md) connects signing, encryption
 and TEE declarations to their key, configuration and operator boundaries.
 
+### Test Portable Application Logic
+
+Use [native host tests](reference/build/host-tests.md) for portable C/C++ code
+and existing SDK Unity registrations. The [standalone unit-test example](../examples/esp-idf/system/unit_test/README.md)
+executes original SDK cases with optional SDK-bound Unity libraries. Framework
+choice remains consumer-owned; [host validation](testing/host-unit-tests.md)
+records the actual SDK/Bazel coverage, local fake behavior and firmware cache
+isolation. This host path does not require hardware or provide a scheduler.
+
 ### Investigate A Build Or Validate A Change
 
 Identify which cache layer or action repeated before comparing paths or hashes.

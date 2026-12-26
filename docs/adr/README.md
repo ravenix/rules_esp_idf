@@ -34,6 +34,7 @@ interpret metadata and how complete inputs become stable artifact recipes.
 - [ADR 0013: Images, Native Layouts And Checked Publication](0013-label-based-image-entry.md)
 - [ADR 0015: CMake v1/v2 Projects And Offline Manifest Resolution](0015-cmake-build-system-adapters.md)
 - [ADR 0016: Canonical Build Projections](0016-canonical-build-projections.md)
+- [ADR 0022: Bazel-Native Host Testing With Optional SDK Unity](0022-bazel-native-host-testing.md)
 
 ## Machine, Workers And Python
 
@@ -58,5 +59,3 @@ TEE ownership, with the corresponding cache and authorization boundaries.
 - [ADR 0018: Signed Artifact Boundaries](0018-signed-artifact-boundaries.md)
 - [0019: Plaintext packages and operator flash encryption](0019-flash-encryption-operator-boundary.md)
 - [0020: Explicit independent ESP-TEE images](0020-independent-tee-images.md)
-
-- [Native host testing](0022-bazel-native-host-testing.md) defines optional SDK Unity and Bazel-owned execution.
